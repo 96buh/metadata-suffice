@@ -15,6 +15,10 @@ MSUFF_POLITE=1 (shared lab GPUs, the user's rule): other students come first.
     mir-project queue runner of the same user) exists: mir-project's queue goes first unless the two sessions agree otherwise.
   - While a job runs, a GPU process of another unix user appearing -> the job's process group is killed, its lock
     released and the job put back in the queue (it reruns from scratch later); logged as YIELD.
+  - Back-to-back jobs start without the free window, but continuous occupancy is capped: a job is not started if
+    it would end past MSUFF_MAX_HOLD s (default 3 h) of holding the GPU (its length estimated as the longest job so
+    far, at least MSUFF_JOB_EST s, default 45 min); the worker then leaves the GPU free for MSUFF_BREAK s (10 min) so
+    a waiting classmate can take it, and starts again only after the usual free window.
 """
 import argparse
 import json
@@ -34,6 +38,9 @@ MAX_OOM_RETRIES = 5
 POLITE = os.environ.get("MSUFF_POLITE", "0") == "1"
 FREE_WINDOW = float(os.environ.get("MSUFF_FREE_WINDOW", "600"))
 # regex on the full command line; anchored so a bash loop that merely mentions polite.py does not count
+MAX_HOLD = float(os.environ.get("MSUFF_MAX_HOLD", str(3 * 3600)))
+BREAK = float(os.environ.get("MSUFF_BREAK", "600"))
+JOB_EST = float(os.environ.get("MSUFF_JOB_EST", str(45 * 60)))
 DEFER_TO = os.environ.get("MSUFF_DEFER_TO", r"^[^ ]*python[0-9.]* [^ ]*queues/polite\.py")
 
 
@@ -67,9 +74,10 @@ def deferred_procs():
     return [int(x) for x in r.stdout.split() if x.isdigit() and int(x) != os.getpid()]
 
 
-def wait_polite(slot):
-    """Block until no other user has used the GPU for FREE_WINDOW s and the deferred project is idle."""
-    since, said = None, ""
+def wait_polite(slot, since=None):
+    """Block until no other user has used the GPU for FREE_WINDOW s and the deferred project is idle.
+    since: start of an idle period already under way (our own break)."""
+    said = ""
     while True:
         why = ("other user " + str(foreign_user_pids())) if foreign_user_pids() else \
               ("mir-project queue " + str(deferred_procs())) if deferred_procs() else ""
@@ -143,9 +151,22 @@ def worker(qs, slot, drain=False):
     os.makedirs(common.LOGS, exist_ok=True)
     host = socket.gethostname()
     print(f"[worker {host}/{slot}] queues={qs}", flush=True)
+    hold_start, est = None, JOB_EST              # polite mode: start of the current continuous occupancy
     while True:
         if POLITE:
-            wait_polite(slot)
+            busy = foreign_user_pids() or deferred_procs()
+            if hold_start is not None and not busy and time.time() - hold_start + est > MAX_HOLD:
+                t_b = time.time()
+                print(f"[worker {slot}] {time.strftime('%H:%M:%S')} held the GPU {(t_b - hold_start) / 3600:.1f} h: "
+                      f"BREAK {BREAK / 60:.0f} min", flush=True)
+                time.sleep(BREAK)
+                hold_start = None
+                wait_polite(slot, since=t_b)
+            elif hold_start is None or busy:
+                hold_start = None
+                wait_polite(slot)
+            if hold_start is None:
+                hold_start = time.time()
         if gpu_free_gb() < MIN_FREE_GB:          # GPU shared with other users / the other slot: wait
             time.sleep(30 + 7 * int(slot) if str(slot).isdigit() else 30)
             continue
@@ -192,7 +213,9 @@ def worker(qs, slot, drain=False):
         if yielded:                                  # preempted by another student: back to the queue, rerun later
             os.rename(logp, f"{logp}.yield{int(time.time())}")
             subprocess.call(["rm", "-rf", os.path.join(LOCKS, j["id"])])
+            hold_start = None
             continue
+        est = max(est, time.time() - t0)
         if rc != 0 or not os.path.exists(os.path.join(rd, "DONE")):
             oom = "OutOfMemoryError" in open(logp, errors="ignore").read()
             ocount = os.path.join(rd, "oom_retries")
