@@ -70,6 +70,9 @@ A = ap.parse_args()
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 import torch  # noqa: E402
 
+if os.environ.get("MSUFF_MEM_FRACTION") and torch.cuda.is_available():  # shared lab cards: cap our share of the GPU
+    torch.cuda.set_per_process_memory_fraction(float(os.environ["MSUFF_MEM_FRACTION"]))
+
 from msuff import data as D  # noqa: E402
 from msuff import evaluate as E  # noqa: E402
 from msuff import mixprec as MP  # noqa: E402
