@@ -34,6 +34,7 @@ ap.add_argument("--sched", default="cosine", choices=["cosine", "constant"])
 ap.add_argument("--warmup", type=float, default=0.03)
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--bs", type=int, default=8)
+ap.add_argument("--micro_bs", type=int, default=0, help=">0: split each batch into micro-batches (same loss, less memory)")
 ap.add_argument("--epochs", type=float, default=1.0)
 ap.add_argument("--max_steps", type=int, default=-1)
 ap.add_argument("--val_every", type=int, default=50)
@@ -281,16 +282,25 @@ def main():
                 best = dict(val_ce=float("inf"), step=step, state=M.trainable_state(model))
         if pos + A.bs > len(order):
             order, pos = torch.randperm(len(exs), generator=g).tolist(), 0
-        b = D.collate([exs[j] for j in order[pos:pos + A.bs]], tok.pad_token_id)
+        ids = order[pos:pos + A.bs]
         pos += A.bs
-        b = {k: v.cuda() for k, v in b.items()}
-        logits, tgt, _ = E.response_logits(model, b)
-        loss = torch.nn.functional.cross_entropy(logits, tgt)
-        del logits
         for pg in opt.param_groups:
             pg["lr"] = lr_at(step)
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        mb = A.micro_bs if 0 < A.micro_bs < A.bs else A.bs
+        tot, ntok = 0.0, 0
+        for c in range(0, len(ids), mb):   # token-summed loss per micro-batch, grads divided by all tokens after:
+            b = D.collate([exs[j] for j in ids[c:c + mb]], tok.pad_token_id)  # identical to the full-batch mean
+            b = {k: v.cuda() for k, v in b.items()}
+            logits, tgt, _ = E.response_logits(model, b)
+            ls = torch.nn.functional.cross_entropy(logits, tgt, reduction="sum")
+            del logits
+            ls.backward()
+            tot, ntok = tot + float(ls), ntok + tgt.numel()
+        for p in params:
+            if p.grad is not None:
+                p.grad.div_(ntok)
+        loss = tot / ntok
         if A.method == "lora":
             torch.nn.utils.clip_grad_norm_(params, 1.0)
         opt.step()
