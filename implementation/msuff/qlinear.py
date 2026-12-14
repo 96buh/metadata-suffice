@@ -85,7 +85,10 @@ class _QLinearFn(torch.autograd.Function):
 class QLinear(nn.Module):
     def __init__(self, out_features, in_features, gs, bias=None, *, q=None, scale=None, zero=None,
                  dense=None, ref4=None, unit="ref4", train_mu=False, train_scale=False,
-                 lora_r=0, lora_alpha=0, lora_dropout=0.0):
+                 lora_r=0, lora_alpha=0, lora_dropout=0.0, lora_fa=None, fa_seed=0):
+        """lora_fa: None | "pool" | "random" -- LoRA with a FROZEN down-projection A of rank G = in/gs, only B trains.
+        "pool": A = group-pooling matrix (row g = 1/sqrt(gs) on the columns of group g), i.e. mu re-parameterised
+        (B A x = per-(row, group) offset times the group sum of x). "random": unit-norm Gaussian rows, same rank."""
         super().__init__()
         self.out_features, self.in_features, self.gs = out_features, in_features, gs
         G = in_features // gs
@@ -108,8 +111,25 @@ class QLinear(nn.Module):
         self.bias = None if bias is None else nn.Parameter(bias.detach().to(torch.bfloat16), requires_grad=False)
         self.mu = nn.Parameter(torch.zeros(out_features, G)) if train_mu else None
         self.gamma = nn.Parameter(torch.zeros(out_features, G)) if train_scale else None
+        self.lora_fa = lora_fa
+        if lora_fa is not None:
+            lora_r = G
         self.lora_r = lora_r
-        if lora_r > 0:
+        if lora_fa is not None:
+            if lora_fa == "pool":
+                A = torch.zeros(G, in_features)
+                A[torch.arange(in_features) // gs, torch.arange(in_features)] = 1.0 / math.sqrt(gs)
+            elif lora_fa == "random":
+                gen = torch.Generator().manual_seed(fa_seed)
+                A = torch.randn(G, in_features, generator=gen)
+                A = A / A.norm(dim=1, keepdim=True)
+            else:
+                raise ValueError(lora_fa)
+            self.lora_A = nn.Parameter(A, requires_grad=False)
+            self.lora_B = nn.Parameter(torch.zeros(out_features, G))
+            self.lora_scaling = 1.0
+            self.lora_drop = nn.Identity()
+        elif lora_r > 0:
             self.lora_A = nn.Parameter(torch.empty(lora_r, in_features))
             self.lora_B = nn.Parameter(torch.zeros(out_features, lora_r))
             nn.init.kaiming_uniform_(self.lora_A, a=math.sqrt(5))
@@ -159,9 +179,11 @@ class QLinear(nn.Module):
         return y
 
     def trainable(self):
+        if self.lora_fa is not None:
+            return [p for p in (self.mu, self.gamma) if p is not None] + [self.lora_B]
         return [p for p in (self.mu, self.gamma) if p is not None] + (
             [self.lora_A, self.lora_B] if self.lora_r > 0 else [])
 
     def extra_repr(self):
         return (f"in={self.in_features}, out={self.out_features}, gs={self.gs}, dense={self.dense}, "
-                f"mu={self.mu is not None}, gamma={self.gamma is not None}, lora_r={self.lora_r}")
+                f"mu={self.mu is not None}, gamma={self.gamma is not None}, lora_r={self.lora_r}, lora_fa={self.lora_fa}")

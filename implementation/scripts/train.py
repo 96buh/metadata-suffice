@@ -3,6 +3,9 @@
     python scripts/train.py --out RUN_DIR --model q3-1.7b --task viggo --bits 4 --method mu --lr 1e-3 --seed 0
 
 method: none (evaluate the quantized model; also writes the prior probe) | mu | peqa | mu_peqa | lora
+        | fa_pool | fa_rand (LoRA with a frozen rank-G down-projection: group pooling = mu re-parameterised, or random)
+Continual learning: --init_patch starts from an earlier run's patch_best.safetensors; --xeval evaluates the best
+checkpoint on other tasks too (eval_x_<task>.json), e.g. retention of the base model's GSM8K after a ViGGO patch.
 Protocol (same for every method): batch 8, 1 epoch over the train split, held-out val CE every --val_every
 steps (never the test set). Both the LAST and the BEST-VAL checkpoints are evaluated on the full test set.
 `--lr auto` reads the learning rate chosen by scripts/select_lr.py (runs/_lr_choice.json, keyed by method).
@@ -23,7 +26,7 @@ ap.add_argument("--model", required=True, choices=list(common.MODELS))
 ap.add_argument("--task", required=True, choices=common.TASKS)
 ap.add_argument("--bits", type=int, required=True)
 ap.add_argument("--gs", type=int, default=64)
-ap.add_argument("--method", default="mu", choices=["none", "mu", "peqa", "mu_peqa", "lora"])
+ap.add_argument("--method", default="mu", choices=["none", "mu", "peqa", "mu_peqa", "lora", "fa_pool", "fa_rand"])
 ap.add_argument("--unit", default="ref4", choices=["ref4", "grid"])
 ap.add_argument("--lr", default="1e-3")
 ap.add_argument("--lr_key", default=None, help="key in _lr_choice.json (default: method)")
@@ -42,6 +45,9 @@ ap.add_argument("--probe_n", type=int, default=512)
 ap.add_argument("--lora_r", type=int, default=64)
 ap.add_argument("--lora_alpha", type=int, default=128)
 ap.add_argument("--save_patch", action="store_true", help="save the best trainable state (fp16)")
+ap.add_argument("--init_patch", default=None, help="patch_best.safetensors of an earlier run to start from (path, or relative to MSUFF_ROOT)")
+ap.add_argument("--xeval", default="", help="comma list of other tasks to evaluate the best checkpoint on")
+ap.add_argument("--xeval_n", type=int, default=-1, help=">0: subsample each --xeval test set")
 ap.add_argument("--train_n", type=int, default=-1, help=">0: only the first N training examples (smoke)")
 # E3: sparse code flips on top of mu (msuff/flips.py). Budget = fraction of all linear weights, split evenly
 # over the rounds; each round scores flips with dL/dW summed over --flip_batches extra train batches.
@@ -141,7 +147,12 @@ def main():
     if A.mix_frac > 0:
         qdir = mixed_checkpoint(cfg)
     model = M.build(A.model, A.bits, A.gs, method=A.method, unit=A.unit, lora_r=A.lora_r, lora_alpha=A.lora_alpha,
-                    qdir=qdir)
+                    qdir=qdir, fa_seed=A.seed)
+    if A.init_patch:
+        from safetensors.torch import load_file
+        ip = A.init_patch if os.path.isabs(A.init_patch) else os.path.join(common.ROOT, A.init_patch)
+        M.load_trainable_state(model, load_file(ip))
+        log(f"[init] patch from {ip}")
     model.generation_config.pad_token_id = tok.pad_token_id
     log(f"[model] built in {time.time() - t_start:.0f}s, mem {torch.cuda.memory_allocated() / 2**30:.1f} GB")
 
@@ -307,6 +318,13 @@ def main():
             M.load_trainable_state(model, best["state"])
             r = E.generate_eval(model, tok, A.task, test_rows, A.eval_bs, os.path.join(OUT, "preds_best.jsonl"), log)
         dump_json(dict(r, ckpt="best", step=best["step"], val_ce=best["val_ce"]), os.path.join(OUT, "eval_best.json"))
+    for t in [x.strip() for x in A.xeval.split(",") if x.strip()]:
+        M.load_trainable_state(model, best["state"])
+        rows = D.load_split(t, "test")
+        if A.xeval_n > 0:
+            rows = D.subsample(rows, A.xeval_n, seed=0)
+        r = E.generate_eval(model, tok, t, rows, A.eval_bs, os.path.join(OUT, f"preds_x_{t}.jsonl"), log)
+        dump_json(dict(r, ckpt="best", step=best["step"], task=t), os.path.join(OUT, f"eval_x_{t}.json"))
     if A.save_patch:
         from safetensors.torch import save_file
         save_file({k: v.half().contiguous() for k, v in best["state"].items()}, os.path.join(OUT, "patch_best.safetensors"))

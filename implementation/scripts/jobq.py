@@ -8,10 +8,18 @@ Job line: {"id": ..., "script": "train.py", "args": [...], "after": [ids], "need
 A job runs as `python scripts/<script> --out runs/<id> <args>`; it is done when runs/<id>/DONE exists.
 Claiming is an atomic mkdir of queue/locks/<id>. Jobs are taken in file order once their deps are DONE.
 The queue file is re-read every poll, so jobs can be appended while workers run.
+
+MSUFF_POLITE=1 (shared lab GPUs, the user's rule): other students come first.
+  - A job starts only after the GPU has had no process of ANOTHER unix user for MSUFF_FREE_WINDOW s (default 600),
+    and while no process matching MSUFF_DEFER_TO (default "queues/polite.py", the mir-project queue runner of the
+    same user) exists: mir-project's queue goes first unless the two sessions agree otherwise.
+  - While a job runs, a GPU process of another unix user appearing -> the job's process group is killed, its lock
+    released and the job put back in the queue (it reruns from scratch later); logged as YIELD.
 """
 import argparse
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -23,6 +31,77 @@ from msuff import common  # noqa: E402
 LOCKS = os.path.join(common.QUEUE, "locks")
 MIN_FREE_GB = float(os.environ.get("MSUFF_MIN_FREE_GB", "11"))   # don't start a job unless this much GPU memory is free
 MAX_OOM_RETRIES = 5
+POLITE = os.environ.get("MSUFF_POLITE", "0") == "1"
+FREE_WINDOW = float(os.environ.get("MSUFF_FREE_WINDOW", "600"))
+DEFER_TO = os.environ.get("MSUFF_DEFER_TO", "queues/polite.py")
+
+
+def gpu_pids():
+    try:
+        out = subprocess.check_output(["nvidia-smi", "--query-compute-apps=pid", "--format=csv,noheader"], text=True)
+        return [int(x) for x in out.split() if x.strip().isdigit()]
+    except Exception:
+        return []
+
+
+def foreign_user_pids():
+    """GPU processes owned by another unix user (another student)."""
+    me, out = os.getuid(), []
+    for p in gpu_pids():
+        try:
+            if os.stat(f"/proc/{p}").st_uid != me:
+                out.append(p)
+        except FileNotFoundError:
+            pass
+        except PermissionError:
+            out.append(p)
+    return out
+
+
+def deferred_procs():
+    """Processes of the project we defer to (mir-project's polite.py queue runner), waiting or running."""
+    if not DEFER_TO:
+        return []
+    r = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", DEFER_TO], capture_output=True, text=True)
+    return [int(x) for x in r.stdout.split() if x.isdigit() and int(x) != os.getpid()]
+
+
+def wait_polite(slot):
+    """Block until no other user has used the GPU for FREE_WINDOW s and the deferred project is idle."""
+    since, said = None, ""
+    while True:
+        why = ("other user " + str(foreign_user_pids())) if foreign_user_pids() else \
+              ("mir-project queue " + str(deferred_procs())) if deferred_procs() else ""
+        if why:
+            since = None
+            if why.split(" [")[0] != said:
+                print(f"[worker {slot}] {time.strftime('%H:%M:%S')} polite: waiting ({why})", flush=True)
+                said = why.split(" [")[0]
+        elif since is None:
+            since = time.time()
+        elif time.time() - since >= FREE_WINDOW:
+            return
+        time.sleep(20)
+
+
+def run_polite(cmd, lf, slot):
+    """Run cmd in its own session; kill it when another user's GPU process appears. Returns (rc, yielded)."""
+    proc = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=common.CODE, start_new_session=True)
+    while proc.poll() is None:
+        time.sleep(10)
+        other = foreign_user_pids()
+        if other and proc.poll() is None:
+            print(f"[worker {slot}] {time.strftime('%H:%M:%S')} YIELD to other user's GPU process {other}", flush=True)
+            os.killpg(proc.pid, signal.SIGTERM)
+            for _ in range(15):
+                if proc.poll() is not None:
+                    break
+                time.sleep(1)
+            if proc.poll() is None:
+                os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+            return proc.returncode, True
+    return proc.returncode, False
 
 
 def gpu_free_gb():
@@ -64,6 +143,8 @@ def worker(qs, slot, drain=False):
     host = socket.gethostname()
     print(f"[worker {host}/{slot}] queues={qs}", flush=True)
     while True:
+        if POLITE:
+            wait_polite(slot)
         if gpu_free_gb() < MIN_FREE_GB:          # GPU shared with other users / the other slot: wait
             time.sleep(30 + 7 * int(slot) if str(slot).isdigit() else 30)
             continue
@@ -97,10 +178,18 @@ def worker(qs, slot, drain=False):
         logp = os.path.join(common.LOGS, j["id"] + ".log")
         print(f"[worker {slot}] {time.strftime('%H:%M:%S')} start {j['id']}", flush=True)
         t0 = time.time()
+        yielded = False
         with open(logp, "w") as lf:
             lf.write(" ".join(cmd) + "\n")
             lf.flush()
-            rc = subprocess.call(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=common.CODE)
+            if POLITE:
+                rc, yielded = run_polite(cmd, lf, slot)
+            else:
+                rc = subprocess.call(cmd, stdout=lf, stderr=subprocess.STDOUT, cwd=common.CODE)
+        if yielded:                                  # preempted by another student: back to the queue, rerun later
+            os.rename(logp, f"{logp}.yield{int(time.time())}")
+            subprocess.call(["rm", "-rf", os.path.join(LOCKS, j["id"])])
+            continue
         if rc != 0 or not os.path.exists(os.path.join(rd, "DONE")):
             oom = "OutOfMemoryError" in open(logp, errors="ignore").read()
             ocount = os.path.join(rd, "oom_retries")
