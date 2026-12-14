@@ -11,7 +11,8 @@ mu == LoRA whose down-projection A is FROZEN to the group-pooling matrix (rank G
 Chain (no replay): stage 1 ViGGO, then stage 2 GSM8K starting from the stage-1 patch.
   interference: stage-1 patch evaluated on GSM8K (the base model's own capability, loose acc)
   forgetting:   stage-2 patch evaluated on ViGGO (the stage-1 task)
-fa_* have no lr from earlier work: stage 1 sweeps {3e-4, 1e-3, 3e-3, 1e-2}; their stage 2 is added after picking by val CE.
+fa_* have no lr from earlier work: stage 1 sweeps {3e-4, 1e-3, 3e-3, 1e-2}; their stage 2 takes the lr and the patch of the
+stage-1 run with the lowest best val CE (--lr / --init_patch from:<prefix>).
 Seed 1, one seed: this only decides whether the direction is worth 3 seeds.
 """
 import json
@@ -55,6 +56,11 @@ jobs += [dict(id=f"G0_{MODEL}_w{BITS}g{GS}_base_{t}", script="train.py",
 jobs += [job(arm, m, lr, ex, 1) for arm, (m, lr, ex) in ARMS.items()]
 jobs += [job(f"{m}_lr{lr}", m, lr, [], 1) for m in ("fa_pool", "fa_rand") for lr in FA_LRS]
 jobs += [job(arm, m, lr, ex, 2) for arm, (m, lr, ex) in ARMS.items()]
+for m in ("fa_pool", "fa_rand"):
+    pre = f"G0_{MODEL}_w{BITS}g{GS}_{m}_lr"
+    s2 = dict(job(m, m, "from:" + pre, [], 2), after=[jid(f"{m}_lr{lr}", 1, "viggo") for lr in FA_LRS])
+    s2["args"][s2["args"].index("--init_patch") + 1] = "from:" + pre
+    jobs.append(s2)
 
 if __name__ == "__main__":
     os.makedirs(common.QUEUE, exist_ok=True)

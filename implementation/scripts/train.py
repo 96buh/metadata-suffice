@@ -45,7 +45,8 @@ ap.add_argument("--probe_n", type=int, default=512)
 ap.add_argument("--lora_r", type=int, default=64)
 ap.add_argument("--lora_alpha", type=int, default=128)
 ap.add_argument("--save_patch", action="store_true", help="save the best trainable state (fp16)")
-ap.add_argument("--init_patch", default=None, help="patch_best.safetensors of an earlier run to start from (path, or relative to MSUFF_ROOT)")
+ap.add_argument("--init_patch", default=None, help="patch_best.safetensors of an earlier run to start from (path, or relative to "
+                "MSUFF_ROOT), or from:<run prefix> = the run with the lowest best val CE (as --lr from:)")
 ap.add_argument("--xeval", default="", help="comma list of other tasks to evaluate the best checkpoint on")
 ap.add_argument("--xeval_n", type=int, default=-1, help=">0: subsample each --xeval test set")
 ap.add_argument("--train_n", type=int, default=-1, help=">0: only the first N training examples (smoke)")
@@ -85,16 +86,22 @@ def log(*a):
     print(*a, flush=True)
 
 
+def pick_run(prefix):
+    """(best val CE, lr, run name) of the DONE run with the lowest best val CE among runs/<prefix>*."""
+    import glob
+    best = None
+    for d in glob.glob(os.path.join(common.RUNS, prefix + "*")):
+        s = load_json(os.path.join(d, "summary.json"))
+        if s and os.path.exists(os.path.join(d, "DONE")) and (best is None or s["best_val_ce"] < best[0]):
+            best = (s["best_val_ce"], float(s["lr"]), os.path.basename(d))
+    if best is None:
+        raise SystemExit(f"from:{prefix}: no finished run matches")
+    return best
+
+
 def resolve_lr():
     if A.lr.startswith("from:"):          # pick the lr of the DONE run with the lowest best val CE among runs/<prefix>*
-        import glob
-        best = None
-        for d in glob.glob(os.path.join(common.RUNS, A.lr[5:] + "*")):
-            s = load_json(os.path.join(d, "summary.json"))
-            if s and os.path.exists(os.path.join(d, "DONE")) and (best is None or s["best_val_ce"] < best[0]):
-                best = (s["best_val_ce"], float(s["lr"]), os.path.basename(d))
-        if best is None:
-            raise SystemExit(f"lr={A.lr}: no finished run matches")
+        best = pick_run(A.lr[5:])
         log(f"[lr] {A.lr} -> {best[1]} (from {best[2]}, best val CE {best[0]:.4f})")
         return best[1]
     if A.lr != "auto":
@@ -150,7 +157,10 @@ def main():
                     qdir=qdir, fa_seed=A.seed)
     if A.init_patch:
         from safetensors.torch import load_file
-        ip = A.init_patch if os.path.isabs(A.init_patch) else os.path.join(common.ROOT, A.init_patch)
+        if A.init_patch.startswith("from:"):   # the patch of the run picked like --lr from:
+            ip = os.path.join(common.RUNS, pick_run(A.init_patch[5:])[2], "patch_best.safetensors")
+        else:
+            ip = A.init_patch if os.path.isabs(A.init_patch) else os.path.join(common.ROOT, A.init_patch)
         M.load_trainable_state(model, load_file(ip))
         log(f"[init] patch from {ip}")
     model.generation_config.pad_token_id = tok.pad_token_id

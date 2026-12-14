@@ -11,8 +11,8 @@ The queue file is re-read every poll, so jobs can be appended while workers run.
 
 MSUFF_POLITE=1 (shared lab GPUs, the user's rule): other students come first.
   - A job starts only after the GPU has had no process of ANOTHER unix user for MSUFF_FREE_WINDOW s (default 600),
-    and while no process matching MSUFF_DEFER_TO (default "queues/polite.py", the mir-project queue runner of the
-    same user) exists: mir-project's queue goes first unless the two sessions agree otherwise.
+    and while no process matching MSUFF_DEFER_TO (default: a python process running .../queues/polite.py, the
+    mir-project queue runner of the same user) exists: mir-project's queue goes first unless the two sessions agree otherwise.
   - While a job runs, a GPU process of another unix user appearing -> the job's process group is killed, its lock
     released and the job put back in the queue (it reruns from scratch later); logged as YIELD.
 """
@@ -33,7 +33,8 @@ MIN_FREE_GB = float(os.environ.get("MSUFF_MIN_FREE_GB", "11"))   # don't start a
 MAX_OOM_RETRIES = 5
 POLITE = os.environ.get("MSUFF_POLITE", "0") == "1"
 FREE_WINDOW = float(os.environ.get("MSUFF_FREE_WINDOW", "600"))
-DEFER_TO = os.environ.get("MSUFF_DEFER_TO", "queues/polite.py")
+# regex on the full command line; anchored so a bash loop that merely mentions polite.py does not count
+DEFER_TO = os.environ.get("MSUFF_DEFER_TO", r"^[^ ]*python[0-9.]* [^ ]*queues/polite\.py")
 
 
 def gpu_pids():
@@ -160,7 +161,9 @@ def worker(qs, slot, drain=False):
                 picked = j
                 break
         if picked is None:
-            if drain and not any(v == "pending" for v in st.values()):
+            # single-worker drain: also exit when the pending jobs can never start (a dependency FAILED)
+            if drain and not any(st[j["id"]] == "pending" and ready(j, st) for j in jobs) and \
+                    not any(v == "running" for v in st.values()):
                 print("[worker] --drain: nothing left to start, exiting", flush=True)
                 return
             if os.path.exists(os.path.join(common.QUEUE, "STOP")):
