@@ -29,6 +29,7 @@ ap.add_argument("--seqlen", type=int, default=2048)
 ap.add_argument("--xeval", default="", help="comma list of other tasks to evaluate (forgetting)")
 ap.add_argument("--eval_n", type=int, default=-1, help=">0: subsample the test sets (smoke tests only)")
 ap.add_argument("--eval_bs", type=int, default=32)
+ap.add_argument("--val_bs", type=int, default=4, help="batch size of the val-CE pass (memory only)")
 ap.add_argument("--keep_q", action="store_true")
 A = ap.parse_args()
 
@@ -113,7 +114,7 @@ def main():
     # 3. evaluate the plain re-quantized model on the task and on the other tasks
     model = M.build(mk, A.bits, A.gs, method="none", qdir=qd)
     model.generation_config.pad_token_id = tok.pad_token_id
-    vb = E.make_batches(tok, task, D.subsample(D.load_split(task, "val"), 256, seed=0), 16)
+    vb = E.make_batches(tok, task, D.subsample(D.load_split(task, "val"), 256, seed=0), A.val_bs)
     vce = E.val_ce(model, vb)
     log(f"[val] val_ce={vce:.4f}")
     for t in [task] + [x.strip() for x in A.xeval.split(",") if x.strip()]:
