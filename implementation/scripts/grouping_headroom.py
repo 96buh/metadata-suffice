@@ -14,6 +14,9 @@ as uniform g64), of any order and, in the format, any sizes. Schemes, all with G
                or move one column (sizes become unequal, min 8); objective = diag(H)-weighted RTN error
 Metric: relative output error of the layer, tr(E H E^T) / tr(W H W^T), E = W - Wq, with H = E[x x^T] on C4.
 Both RTN (min-max per group) and GPTQ (the columns permuted so groups are contiguous, error feedback as usual).
+GPTQ's error depends strongly on the order it visits the columns (2-16x at 2 bits for the SAME grouping), so every
+grouping is also run as gptq_h: groups visited by decreasing sum of diag(H), columns inside a group by decreasing
+diag(H) (for g64 this is GPTQ act-order with static groups, a known option).
 Runs on CPU (no GPU share needed): H comes from the fp model on a few C4 windows, for the chosen decoder layers.
 """
 import argparse
@@ -94,6 +97,12 @@ def gptq(W, H, groups, damp=0.01):
     out = torch.empty_like(Q)
     out[:, perm] = Q
     return out
+
+
+def h_ordered(groups, h):
+    """Same partition, visited in GPTQ by decreasing group importance, columns inside by decreasing diag(H)."""
+    gs = [g[torch.argsort(h[g], descending=True)] for g in groups]
+    return [gs[i] for i in torch.argsort(torch.stack([h[g].sum() for g in gs]), descending=True)]
 
 
 def rel_err(W, Q, H):
@@ -223,16 +232,20 @@ def main():
         r["anneal"] = dict(rtn=rel_err(W, rtn(W, ag), H), start=start, anneal_s=time.time() - t_a, **info)
         for name, gr in cand.items():
             r[name]["gptq"] = rel_err(W, gptq(W, H, gr), H)
+            r[name]["gptq_h"] = rel_err(W, gptq(W, H, h_ordered(gr, h)), H)
         res[key] = r
-        print(f"[{key}] {W.shape} " + "  ".join(f"{k}: rtn {v['rtn']:.4f} gptq {v['gptq']:.4f}" for k, v in r.items()),
+        print(f"[{key}] {W.shape} " + "  ".join(f"{k}: rtn {v['rtn']:.4f} gptq {v['gptq']:.4f} gptq_h {v['gptq_h']:.4f}" for k, v in r.items()),
               flush=True)
     names = list(next(iter(res.values())).keys())
     summ = {m: dict(rtn_vs_g64=sum(res[k][m]["rtn"] / res[k]["g64"]["rtn"] for k in res) / len(res),
-                    gptq_vs_g64=sum(res[k][m]["gptq"] / res[k]["g64"]["gptq"] for k in res) / len(res))
+                    gptq_vs_g64=sum(res[k][m]["gptq"] / res[k]["g64"]["gptq"] for k in res) / len(res),
+                    gptq_h_vs_g64=sum(res[k][m]["gptq_h"] / res[k]["g64"]["gptq"] for k in res) / len(res),
+                    gptq_h_vs_g64h=sum(res[k][m]["gptq_h"] / res[k]["g64"]["gptq_h"] for k in res) / len(res))
             for m in names}
-    print("[summary] mean error ratio vs g64 (lower is better):")
+    print("[summary] mean error ratio (lower is better); gptq_h/g64h = both visited in the h order:")
     for m, v in summ.items():
-        print(f"  {m:9s} rtn {v['rtn_vs_g64']:.3f}   gptq {v['gptq_vs_g64']:.3f}")
+        print(f"  {m:9s} rtn {v['rtn_vs_g64']:.3f}   gptq {v['gptq_vs_g64']:.3f}   gptq_h {v['gptq_h_vs_g64']:.3f}"
+              f"   gptq_h/g64h {v['gptq_h_vs_g64h']:.3f}")
     os.makedirs(os.path.dirname(os.path.abspath(A.out)), exist_ok=True)
     common.dump_json(dict(args=vars(A), per_linear=res, summary=summ, wall_s=time.time() - t0), A.out)
 
