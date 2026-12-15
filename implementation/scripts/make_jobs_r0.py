@@ -32,13 +32,15 @@ def sid(src_bits, task):
 def train_job(src_bits, task, extra=(), prefix=""):
     args = ["--model", MODEL, "--task", task, "--bits", src_bits, "--gs", GS, "--seed", SEED,
             "--eval", "best", "--save_patch", "--micro_bs", 4] + LORA + list(extra)
+    if task == "gsm8k":                  # long sequences: smaller val / eval batches to stay under the 0.27 share
+        args += ["--val_bs", 4, "--eval_bs", 16]
     return dict(id=prefix + sid(src_bits, task), script="train.py", args=[str(a) for a in args], after=[], needs=[])
 
 
 def rq_job(src_bits, bits, task, extra=(), prefix=""):
     src = prefix + sid(src_bits, task)
     jid = f"{prefix}R0_{MODEL}_{task}_rq_{'fp16' if src_bits == 16 else 'qlora'}_to_w{bits}g{GS}_s{SEED}"
-    args = ["--src", src, "--bits", bits, "--gs", GS, "--xeval", TASKS[task]] + list(extra)
+    args = ["--src", src, "--bits", bits, "--gs", GS, "--xeval", TASKS[task], "--eval_bs", 16] + list(extra)
     return dict(id=jid, script="requant.py", args=[str(a) for a in args], after=[src], needs=[])
 
 

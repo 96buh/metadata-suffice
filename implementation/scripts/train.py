@@ -41,6 +41,7 @@ ap.add_argument("--val_every", type=int, default=50)
 ap.add_argument("--val_n", type=int, default=256)
 ap.add_argument("--eval_n", type=int, default=-1, help=">0: subsample the test set (smoke tests only)")
 ap.add_argument("--eval_bs", type=int, default=32)
+ap.add_argument("--val_bs", type=int, default=16, help="batch size of the val-CE passes (memory only)")
 ap.add_argument("--eval", default="best,last")
 ap.add_argument("--probe_n", type=int, default=512)
 ap.add_argument("--lora_r", type=int, default=64)
@@ -174,7 +175,7 @@ def main():
     test_rows = D.load_split(A.task, "test")
     if A.eval_n > 0:
         test_rows = D.subsample(test_rows, A.eval_n, seed=0)
-    vbatches = E.make_batches(tok, A.task, val_rows, 16)
+    vbatches = E.make_batches(tok, A.task, val_rows, A.val_bs)
 
     if A.method == "none":
         probe = E.prior_probe(model, tok, A.task, D.subsample(D.load_split(A.task, "val"), A.probe_n, seed=1))
@@ -296,7 +297,7 @@ def main():
             ls = torch.nn.functional.cross_entropy(logits, tgt, reduction="sum")
             del logits
             ls.backward()
-            tot, ntok = tot + float(ls), ntok + tgt.numel()
+            tot, ntok = tot + float(ls.detach()), ntok + tgt.numel()
         for p in params:
             if p.grad is not None:
                 p.grad.div_(ntok)
