@@ -18,6 +18,9 @@ A = ap.parse_args()
 
 import torch  # noqa: E402
 
+if os.environ.get("MSUFF_MEM_FRACTION") and torch.cuda.is_available():  # shared lab cards: cap our share of the GPU
+    torch.cuda.set_per_process_memory_fraction(float(os.environ["MSUFF_MEM_FRACTION"]))
+
 from msuff import gptq, model as M  # noqa: E402
 
 qd = common.quant_dir(A.model, A.bits, A.gs)
