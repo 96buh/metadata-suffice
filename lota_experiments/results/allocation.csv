@@ -1,0 +1,4 @@
+model,task,bits,group_size,seed,split,method,n,strict_correct,validation_ce,offset_bytes,code_patch_bytes,checkpoint_sha256
+qwen2.5-1.5b,viggo,2,64,42,validation,baseline,128,92,0.030515802522646008,81910504,0,239ef06022e52a31392c2d19b12134e4b8fa0949a3a1e1c9e9174119a3a7daef
+qwen2.5-1.5b,viggo,2,64,42,validation,damage,128,98,0.0453578775249781,81910504,500044,f8b35fe5b5403865e6d0533fb720af9ea7af166289a07f815ce37a0f0fc750e0
+qwen2.5-1.5b,viggo,2,64,42,validation,marginal,128,70,0.05203264769908799,81910504,500044,1bb64ce48634cd198f18fbc3178ab435bca3ad4132622fc539b45d11f1d46f0d

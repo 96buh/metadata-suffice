@@ -1,0 +1,9 @@
+model,task,bits,group_size,seed,split,checkpoint,runtime,n,strict_correct,probe_relative_l2,probe_argmax_agreement,metadata_bytes,code_patch_bytes
+qwen2.5-1.5b,viggo,2,64,42,validation,mu,grouped_mu,128,92,0.0,1.0,81910504,0
+qwen2.5-1.5b,viggo,2,64,42,validation,mu,packed_fractional,128,92,0.06944184750318527,0.9582309722900391,40964840,0
+qwen2.5-1.5b,viggo,2,64,42,validation,damage,grouped_mu,128,98,0.0,1.0,81910504,500044
+qwen2.5-1.5b,viggo,2,64,42,validation,damage,packed_fractional,128,97,0.04080338031053543,0.9926289916038513,40964840,500044
+qwen2.5-1.5b,viggo,2,64,42,validation,marginal,grouped_mu,128,70,0.0,1.0,81910504,500044
+qwen2.5-1.5b,viggo,2,64,42,validation,marginal,packed_fractional,128,70,0.04685743898153305,0.9434889554977417,40964840,500044
+qwen2.5-1.5b,viggo,2,64,42,validation,damage,frozen_codes,128,0,1.4160977602005005,0.07377049326896667,0,500044
+qwen2.5-1.5b,viggo,2,64,42,validation,damage,native_projection,128,0,1.3464819192886353,0.08196721225976944,46103608,500044
