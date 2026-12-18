@@ -34,6 +34,8 @@ from msuff import common  # noqa: E402
 
 LOCKS = os.path.join(common.QUEUE, "locks")
 MIN_FREE_GB = float(os.environ.get("MSUFF_MIN_FREE_GB", "11"))   # don't start a job unless this much GPU memory is free
+# card-share cap: don't start a job if (memory already used on the card + our own cap) would pass this share of the card
+MAX_CARD_SHARE = float(os.environ.get("MSUFF_MAX_CARD_SHARE", "0"))
 MAX_OOM_RETRIES = 5
 POLITE = os.environ.get("MSUFF_POLITE", "0") == "1"
 FREE_WINDOW = float(os.environ.get("MSUFF_FREE_WINDOW", "600"))
@@ -122,6 +124,21 @@ def gpu_free_gb():
         return 1e9
 
 
+def card_would_exceed():
+    """True if starting a job (capped at MSUFF_MEM_FRACTION, + ~0.6 GB CUDA context) would push the card past
+    MSUFF_MAX_CARD_SHARE of its memory, given what is already in use."""
+    if MAX_CARD_SHARE <= 0:
+        return False
+    try:
+        out = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.used,memory.total", "--format=csv,noheader,nounits",
+                                       "-i", os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0]], text=True)
+        used, total = (float(x) for x in out.strip().splitlines()[0].split(","))
+    except Exception:
+        return False
+    ours = float(os.environ.get("MSUFF_MEM_FRACTION", "0.5")) * total + 600
+    return used + ours > MAX_CARD_SHARE * total
+
+
 def jobs_of(qs):
     out = []
     for q in qs:
@@ -167,6 +184,11 @@ def worker(qs, slot, drain=False):
                 wait_polite(slot)
             if hold_start is None:
                 hold_start = time.time()
+        if card_would_exceed():                  # the card is shared: total use must stay under the agreed share
+            print(f"[worker {slot}] {time.strftime('%H:%M:%S')} card share would pass {MAX_CARD_SHARE:.0%}: holding",
+                  flush=True)
+            time.sleep(60)
+            continue
         if gpu_free_gb() < MIN_FREE_GB:          # GPU shared with other users / the other slot: wait
             time.sleep(30 + 7 * int(slot) if str(slot).isdigit() else 30)
             continue
