@@ -1,0 +1,3 @@
+bits,layers,tokens,logit_relative_l2,unpatched_relative_l2,restored,argmax_agreement
+2,21,10,0.08214294910430908,0.1645931452512741,True,1.0
+4,21,10,0.012100925669074059,0.02055077627301216,True,1.0

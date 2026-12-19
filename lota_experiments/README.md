@@ -1,5 +1,7 @@
 # 只改 metadata，訓練後能直接部署嗎？
 
+[後續實驗：分組、訓練與部署](results/grouping/EXPERIMENTS.md) 包含三個任務的設定、分組索引和結果核對方式。
+
 在 Qwen2.5-1.5B 的一個 2-bit checkpoint 上，原本能答對 98 題。把學到的 offset (μ) 投影到整數 zero-point 後，128 題全部答錯。讓自訂 Triton kernel 讀取 FP16 zero-point，則答對 97 題。
 
 這個差異會影響 E6 的驗收方式。即使推論時不用 LoRA branch，仍要確認執行環境能讀取訓練產生的數值。建議分開報告「能否使用現有 kernel」和「轉換後保留多少準確率」。
