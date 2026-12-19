@@ -54,7 +54,7 @@ def build(model_key, bits, gs=64, *, method="none", unit="ref4", lora_r=64, lora
                 else:
                     d = qs[name]
                     m = QLinear(lin.out_features, lin.in_features, d["gs"], q=d["q"], scale=d["scale"],
-                                zero=d["zero"], ref4=d["ref4"], **kw)
+                                zero=d["zero"], ref4=d["ref4"], g_idx=d.get("g_idx"), **kw)
                     m.bits, m.upgraded = d["bits"], (d["bits"], d["gs"]) != (bits, gs)
                 m.name = name
                 m.maxq = (1 << m.bits) - 1 if qs is not None else None

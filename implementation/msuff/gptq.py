@@ -86,6 +86,59 @@ def gptq_layer(W, H, bits, gs, damp=0.01, blocksize=128):
     return Q, S, Z
 
 
+def h_order(g_idx, h):
+    """GPTQ visiting order for a partition: groups by decreasing sum of diag(H), columns inside by decreasing diag(H)
+    (for contiguous groups this is act-order with static groups)."""
+    G = int(g_idx.max()) + 1
+    gsum = torch.zeros(G, dtype=h.dtype, device=h.device).index_add_(0, g_idx, h)
+    key = torch.argsort(torch.argsort(gsum, descending=True))[g_idx].double() * (h.numel() + 1)
+    within = torch.argsort(torch.argsort(h, descending=True)).double()
+    return torch.argsort(key + within)
+
+
+def gptq_layer_gidx(W, H, bits, g_idx, damp=0.01):
+    """GPTQ for any column partition g_idx [in] (G groups, any sizes): columns visited in h_order, each group's
+    (scale, zero) fixed at its first visited column from the error-updated weights, as in gptq_layer."""
+    W = W.clone().float()
+    out_f, in_f = W.shape
+    maxq = 2 ** bits - 1
+    G = int(g_idx.max()) + 1
+    H = H.clone()
+    dead = torch.diag(H) == 0
+    H[dead, dead] = 1
+    W[:, dead] = 0
+    perm = h_order(g_idx, torch.diag(H))
+    W, H, gp = W[:, perm], H[perm][:, perm], g_idx[perm]
+    H += damp * torch.mean(torch.diag(H)) * torch.eye(in_f, device=W.device)
+    Hinv = torch.linalg.cholesky(torch.cholesky_inverse(torch.linalg.cholesky(H)), upper=True)
+    Q = torch.zeros(out_f, in_f, dtype=torch.uint8, device=W.device)
+    S = torch.zeros(out_f, G, device=W.device)
+    Z = torch.zeros(out_f, G, device=W.device)
+    gl = gp.tolist()
+    for i in range(in_f):
+        g = gl[i]
+        if i == 0 or gl[i - 1] != g:
+            s, z = minmax_params(W[:, i:i + int((gp == g).sum())], maxq)   # group's columns are contiguous in h_order
+            S[:, g], Z[:, g] = s, z
+        s, z = S[:, g], Z[:, g]
+        w = W[:, i]
+        q = torch.clamp(torch.round(w / s) + z, 0, maxq)
+        Q[:, i] = q.to(torch.uint8)
+        err = (w - s * (q - z)) / Hinv[i, i]
+        W[:, i:] -= err.unsqueeze(1) @ Hinv[i, i:].unsqueeze(0)
+    out = torch.empty_like(Q)
+    out[:, perm] = Q
+    return out, S, Z
+
+
+def ref4_gidx(W, g_idx):
+    G = int(g_idx.max()) + 1
+    idx = g_idx[None, :].expand(W.shape[0], -1)
+    mx = torch.full((W.shape[0], G), -float("inf"), device=W.device).scatter_reduce(1, idx, W.float(), "amax")
+    mn = torch.full((W.shape[0], G), float("inf"), device=W.device).scatter_reduce(1, idx, W.float(), "amin")
+    return ((mx - mn) / 15.0).clamp_min(1e-8)
+
+
 def ref4_unit(W, gs):
     v = W.float().view(W.shape[0], -1, gs)
     return ((v.amax(-1) - v.amin(-1)) / 15.0).clamp_min(1e-8)
@@ -112,7 +165,7 @@ def _first(o):
 
 
 @torch.no_grad()
-def quantize_model(model, calib, bits, gs, dev="cuda", override=None):
+def quantize_model(model, calib, bits, gs, dev="cuda", override=None, grouping=None):
     """Sequential GPTQ over model.model.layers. Returns {name: dict(q, scale, zero, ref4)} on CPU.
 
     override: {name: (bits, gs)} for linears quantized differently (E3m mixed precision); the later layers
@@ -173,9 +226,17 @@ def quantize_model(model, calib, bits, gs, dev="cuda", override=None):
         for n, m in mods.items():
             W = m.weight.data.float()
             b, g = override.get(n, (bits, gs))
-            q, s, z = gptq_layer(W, H[n], b, g)
-            result[n] = dict(q=pack(q, b).cpu(), scale=s.cpu(), zero=z.cpu(), ref4=ref4_unit(W, g).cpu())
-            m.weight.data = (s.repeat_interleave(g, 1) * (q.float() - z.repeat_interleave(g, 1))).to(m.weight.dtype)
+            gi = grouping(n, W, torch.diag(H[n])) if grouping is not None else None
+            if gi is None:
+                q, s, z = gptq_layer(W, H[n], b, g)
+                result[n] = dict(q=pack(q, b).cpu(), scale=s.cpu(), zero=z.cpu(), ref4=ref4_unit(W, g).cpu())
+                m.weight.data = (s.repeat_interleave(g, 1) * (q.float() - z.repeat_interleave(g, 1))).to(m.weight.dtype)
+            else:
+                gi = gi.to(W.device)
+                q, s, z = gptq_layer_gidx(W, H[n], b, gi)
+                result[n] = dict(q=pack(q, b).cpu(), scale=s.cpu(), zero=z.cpu(), ref4=ref4_gidx(W, gi).cpu(),
+                                 g_idx=gi.to(torch.int32).cpu())
+                m.weight.data = (s[:, gi] * (q.float() - z[:, gi])).to(m.weight.dtype)
         del H
         inps = [_first(layer(x, **kw)) for x in inps]
         layer.cpu()
@@ -212,4 +273,6 @@ def load_qstate(qdir):
         b, g = ov.get(n, (meta["bits"], meta["group_size"]))
         out[n]["q"] = unpack(out[n]["q"], b)
         out[n]["bits"], out[n]["gs"] = b, g
+        if "g_idx" in out[n]:
+            out[n]["g_idx"] = out[n]["g_idx"].long()
     return out, meta

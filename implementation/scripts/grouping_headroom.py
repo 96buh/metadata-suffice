@@ -42,6 +42,8 @@ ap.add_argument("--threads", type=int, default=16)
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--out", required=True)
 ap.add_argument("--synthetic", action="store_true", help="random small matrices instead of the model (code check)")
+ap.add_argument("--hmass", default="", help="betas of the hmass rule to add, e.g. 0.25,0.5,1")
+ap.add_argument("--no_anneal", action="store_true")
 A = ap.parse_args()
 
 import torch  # noqa: E402
@@ -113,6 +115,21 @@ def rel_err(W, Q, H):
 # ---------------------------------------------------------------- groupings (lists of column index tensors)
 def contiguous(n, gs):
     return [torch.arange(i, min(i + gs, n)) for i in range(0, n, gs)]
+
+
+def hmass(h, G, beta, min_size=8):
+    """Rule guessed from the annealing paths: sort columns by diag(H), cut into G groups of equal sum h**beta, so
+    important columns share small groups and unimportant ones large groups (beta=0: equal sizes = actorder)."""
+    order = torch.argsort(h, descending=True)
+    m = h[order].double().clamp_min(1e-20) ** beta
+    cum = torch.cumsum(m, 0) / m.sum()
+    cuts, prev = [], 0
+    for k in range(1, G):
+        c = int(torch.searchsorted(cum, k / G)) + 1
+        c = min(max(c, prev + min_size), len(h) - (G - k) * min_size)
+        cuts.append(c)
+        prev = c
+    return list(torch.tensor_split(order, cuts))
 
 
 def sorted_equal(key, G):
@@ -222,14 +239,17 @@ def main():
         cand = {"g64": contiguous(n, A.gs), "g32": contiguous(n, A.gs // 2), "g128": contiguous(n, A.gs * 2),
                 "actorder": sorted_equal(h, G),
                 "magsort": sorted_equal(W.abs().amax(0), G)}
+        for b in [float(x) for x in A.hmass.split(",") if x]:
+            cand[f"hmass{b:g}"] = hmass(h, G, b)
         r = {}
         for name, gr in cand.items():
             r[name] = dict(rtn=rel_err(W, rtn(W, gr), H))
         start = min(("actorder", "magsort", "g64"), key=lambda k: r[k]["rtn"])
-        t_a = time.time()
-        ag, info = anneal(W, h, cand[start], A.anneal_iters, A.seed)
-        cand["anneal"] = ag
-        r["anneal"] = dict(rtn=rel_err(W, rtn(W, ag), H), start=start, anneal_s=time.time() - t_a, **info)
+        if not A.no_anneal:
+            t_a = time.time()
+            ag, info = anneal(W, h, cand[start], A.anneal_iters, A.seed)
+            cand["anneal"] = ag
+            r["anneal"] = dict(rtn=rel_err(W, rtn(W, ag), H), start=start, anneal_s=time.time() - t_a, **info)
         for name, gr in cand.items():
             r[name]["gptq"] = rel_err(W, gptq(W, H, gr), H)
             r[name]["gptq_h"] = rel_err(W, gptq(W, H, h_ordered(gr, h)), H)

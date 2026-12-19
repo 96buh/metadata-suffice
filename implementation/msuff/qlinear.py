@@ -30,13 +30,15 @@ def _expand(t, gs):  # [out, G] -> [out, G*gs]
     return t.repeat_interleave(gs, dim=1)
 
 
-def build_weight(base, gamma, mu_u, gs, dtype):
-    """base: [out, in] fp32; gamma / mu_u (= unit*mu): [out, G] fp32 or None."""
+def build_weight(base, gamma, mu_u, gs, dtype, g_idx=None):
+    """base: [out, in] fp32; gamma / mu_u (= unit*mu): [out, G] fp32 or None. g_idx [in]: any column partition
+    (dynamic grouping); None = contiguous groups of gs."""
+    ex = (lambda t: _expand(t, gs)) if g_idx is None else (lambda t: t[:, g_idx])
     W = base
     if gamma is not None:
-        W = W * (1.0 + _expand(gamma, gs))
+        W = W * (1.0 + ex(gamma))
     if mu_u is not None:
-        W = W + _expand(mu_u, gs)
+        W = W + ex(mu_u)
     return W.to(dtype)
 
 
@@ -45,7 +47,7 @@ class _QLinearFn(torch.autograd.Function):
     def forward(ctx, x, mod, gamma, mu):
         base = mod.base_weight()
         mu_u = mu * mod.unit if mu is not None else None
-        W = build_weight(base, gamma, mu_u, mod.gs, x.dtype)
+        W = build_weight(base, gamma, mu_u, mod.gs, x.dtype, mod.g_idx)
         ctx.mod = mod
         ctx.has_gamma, ctx.has_mu = gamma is not None, mu is not None
         ctx.save_for_backward(x, gamma if gamma is not None else torch.empty(0), mu if mu is not None else torch.empty(0))
@@ -58,15 +60,18 @@ class _QLinearFn(torch.autograd.Function):
         gamma = gamma if ctx.has_gamma else None
         mu = mu if ctx.has_mu else None
         base = mod.base_weight()
-        W = build_weight(base, gamma, mu * mod.unit if mu is not None else None, mod.gs, x.dtype)
+        W = build_weight(base, gamma, mu * mod.unit if mu is not None else None, mod.gs, x.dtype, mod.g_idx)
         gx = g @ W if ctx.needs_input_grad[0] else None
         out_f, in_f = W.shape
-        G = in_f // mod.gs
+        G = mod.unit.shape[1]
         g2 = g.reshape(-1, out_f).float()
         x2 = x.reshape(-1, in_f).float()
         ggamma = gmu = None
         if mu is not None and ctx.needs_input_grad[3]:
-            xs = x2.view(-1, G, mod.gs).sum(-1)                         # [T, G] group sums
+            if mod.g_idx is None:
+                xs = x2.view(-1, G, mod.gs).sum(-1)                     # [T, G] group sums
+            else:
+                xs = x2.new_zeros(x2.shape[0], G).index_add_(1, mod.g_idx, x2)
             gmu = (g2.t() @ xs) * mod.unit                              # [out, G]
         if getattr(mod, "gw", None) is not None:                        # E3 flip scoring: accumulate dL/dW
             mod.gw.addmm_(g2.t(), x2)
@@ -78,6 +83,7 @@ class _QLinearFn(torch.autograd.Function):
                 mod.nt += x2.shape[0]                                    # tokens, for the K-FAC 1/N
         if gamma is not None and ctx.needs_input_grad[2]:
             gW = g2.t() @ x2                                            # [out, in]
+            assert mod.g_idx is None, "gamma with dynamic grouping not implemented"
             ggamma = (gW * base).view(out_f, G, mod.gs).sum(-1)         # dL/dgamma = sum_k gW * W_base
         return gx, None, ggamma, gmu
 
@@ -85,13 +91,14 @@ class _QLinearFn(torch.autograd.Function):
 class QLinear(nn.Module):
     def __init__(self, out_features, in_features, gs, bias=None, *, q=None, scale=None, zero=None,
                  dense=None, ref4=None, unit="ref4", train_mu=False, train_scale=False,
-                 lora_r=0, lora_alpha=0, lora_dropout=0.0, lora_fa=None, fa_seed=0):
+                 lora_r=0, lora_alpha=0, lora_dropout=0.0, lora_fa=None, fa_seed=0, g_idx=None):
         """lora_fa: None | "pool" | "random" -- LoRA with a FROZEN down-projection A of rank G = in/gs, only B trains.
         "pool": A = group-pooling matrix (row g = 1/sqrt(gs) on the columns of group g), i.e. mu re-parameterised
         (B A x = per-(row, group) offset times the group sum of x). "random": unit-norm Gaussian rows, same rank."""
         super().__init__()
         self.out_features, self.in_features, self.gs = out_features, in_features, gs
-        G = in_features // gs
+        self.register_buffer("g_idx", None if g_idx is None else g_idx.long().contiguous())
+        G = in_features // gs if g_idx is None else int(g_idx.max()) + 1
         self.dense = dense is not None
         if self.dense:
             self.register_buffer("w0", dense.to(torch.bfloat16).contiguous())
@@ -146,12 +153,14 @@ class QLinear(nn.Module):
     def base_weight(self):
         if self.dense:
             return self.w0.float()
+        if self.g_idx is not None:
+            return self.scale[:, self.g_idx] * (self.q.float() - self.zero[:, self.g_idx])
         return _expand(self.scale, self.gs) * (self.q.float() - _expand(self.zero, self.gs))
 
     def merged_weight(self, dtype=torch.bfloat16):
         mu_u = self.mu.detach() * self.unit if self.mu is not None else None
         gamma = self.gamma.detach() if self.gamma is not None else None
-        return build_weight(self.base_weight(), gamma, mu_u, self.gs, dtype)
+        return build_weight(self.base_weight(), gamma, mu_u, self.gs, dtype, self.g_idx)
 
     def native_metadata(self):
         """(scale', zero') of the deployed native layer: W = s' * (q - z')  (fp16 scale / fp16 zero-point)."""

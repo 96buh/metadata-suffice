@@ -26,6 +26,7 @@ ap.add_argument("--model", required=True, choices=list(common.MODELS))
 ap.add_argument("--task", required=True, choices=common.TASKS)
 ap.add_argument("--bits", type=int, required=True)
 ap.add_argument("--gs", type=int, default=64)
+ap.add_argument("--qtag", default="", help="quantized checkpoint variant quant/<model>/w<b>g<gs>_<qtag> (e.g. a dynamic grouping)")
 ap.add_argument("--method", default="mu", choices=["none", "mu", "peqa", "mu_peqa", "lora", "fa_pool", "fa_rand"])
 ap.add_argument("--unit", default="ref4", choices=["ref4", "grid"])
 ap.add_argument("--lr", default="1e-3")
@@ -158,6 +159,8 @@ def main():
     qdir = None
     if A.mix_frac > 0:
         qdir = mixed_checkpoint(cfg)
+    elif A.qtag:
+        qdir = common.quant_dir(A.model, A.bits, A.gs) + "_" + A.qtag
     model = M.build(A.model, A.bits, A.gs, method=A.method, unit=A.unit, lora_r=A.lora_r, lora_alpha=A.lora_alpha,
                     qdir=qdir, fa_seed=A.seed)
     if A.init_patch:
