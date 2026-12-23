@@ -1,0 +1,400 @@
+{
+  "adaptation": {
+    "commit": "d2eaf8b1c119c9720a8d55e61644fffb610449c0",
+    "path": "lota_experiments/results/adaptation.csv",
+    "repository": "96buh/metadata-suffice",
+    "rows": 20,
+    "sha256": "54ef2467f4d008152a1c16c7ecc92225157c52e6947fd0ae8a2d494fc46130e4"
+  },
+  "allocation": {
+    "commit": "d2eaf8b1c119c9720a8d55e61644fffb610449c0",
+    "path": "lota_experiments/results/allocation.csv",
+    "repository": "96buh/metadata-suffice",
+    "rows": 3,
+    "sha256": "ba40f98ff40b61e3031b01b60ac59a5a3ca4285c5e69c3710fb1beac1484f4cb"
+  },
+  "deployment": {
+    "commit": "d2eaf8b1c119c9720a8d55e61644fffb610449c0",
+    "path": "lota_experiments/results/deployment.csv",
+    "repository": "96buh/metadata-suffice",
+    "rows": 8,
+    "sha256": "0d465301bae7635956f1cb4fb52a8d28ffac896b3dca5c9a4a01926f8aa72c70"
+  },
+  "e2_cells": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/e2_cells.csv",
+    "repository": "hejijun-ho/metadata-suffice",
+    "rows": 64,
+    "sha256": "3a3db7befecd7821d4dd6957ade07d992ec142ef4a6c4a13164d38a3ee91c1e6"
+  },
+  "e3_flips": {
+    "commit": "dfaa33d4b400ace7cef1fef1da588d3b43980f3b",
+    "path": "lota_experiments/analysis/inputs/e3_flips.csv",
+    "repository": "hejijun-ho/metadata-suffice",
+    "rows": 39,
+    "sha256": "d9043284dc4cc5b5abc8c47574124e57ced18c379426a8a2e086f83f584f2b1e",
+    "source": "implementation/results/runs/*/{E3,E3b}_*",
+    "original_sha256": "d43f38ce324185cd6a7140d54e8bb9ca0a828e64c64f2b2dd0bbb40cdcd3417d"
+  },
+  "e3m_mixed": {
+    "commit": "dfaa33d4b400ace7cef1fef1da588d3b43980f3b",
+    "path": "lota_experiments/analysis/inputs/e3m_mixed.csv",
+    "repository": "hejijun-ho/metadata-suffice",
+    "rows": 24,
+    "sha256": "beb839f1f3d5b6a6da2324f30a878a3eeb0e3db73ed1e2b1ab7092c737198d4a",
+    "source": "implementation/results/runs/*/E3m_*",
+    "original_sha256": "f86786f879e6ff56e1e9130be995da5f75b88fe78292de56b4e32a863110528e"
+  },
+  "e4/lab4090/E0_q3-1.7b_viggo_w3_mu_s0/eval_best.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab4090/E0_q3-1.7b_viggo_w3_mu_s0/eval_best.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "0caed03a75d4032e9155c793f19fe74b4c268eb36506065d7650f49a7eb19910"
+  },
+  "e4/lab4090/E0_q3-1.7b_viggo_w3_mu_s0/summary.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab4090/E0_q3-1.7b_viggo_w3_mu_s0/summary.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "2ab3b77c429b5128ab85c3ed6a7759ffc363c37eb49597ba03fe59c8bb319473"
+  },
+  "e4/lab4090/E0_q3-1.7b_viggo_w3_mu_s1/eval_best.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab4090/E0_q3-1.7b_viggo_w3_mu_s1/eval_best.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "0d32b40f6f27403dd8b50b3d7caefd3ac93aab974d749caf210b14f0e343b18e"
+  },
+  "e4/lab4090/E0_q3-1.7b_viggo_w3_mu_s1/summary.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab4090/E0_q3-1.7b_viggo_w3_mu_s1/summary.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "b7b90537731f77e8c1cef304777eacba3be1c16b49248f2603dd170d4ad42b13"
+  },
+  "e4/lab4090/E0_q3-1.7b_viggo_w3_mu_s2/eval_best.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab4090/E0_q3-1.7b_viggo_w3_mu_s2/eval_best.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "68c541d015f6dffbc6e464c854c23a8e3a748588542a9d16eb1409892ce562d5"
+  },
+  "e4/lab4090/E0_q3-1.7b_viggo_w3_mu_s2/summary.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab4090/E0_q3-1.7b_viggo_w3_mu_s2/summary.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "6ad20e82be0d8c0542f290d568eca6afdc47e429e92ef3b60daf869fe8c9ed81"
+  },
+  "e4/lab5090-0/E0b2_q3-1.7b_viggo_w2g128_mu_s1/eval_best.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E0b2_q3-1.7b_viggo_w2g128_mu_s1/eval_best.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "b68573541da05138084c9fee1f5d057ba0dce652f466b038e4bbca55075dfdd9"
+  },
+  "e4/lab5090-0/E0b2_q3-1.7b_viggo_w2g128_mu_s1/summary.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E0b2_q3-1.7b_viggo_w2g128_mu_s1/summary.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "393c81779a3de51f7df7b46e53aa5ca4ac53def24d65a4a45ffd53e317cc9a4a"
+  },
+  "e4/lab5090-0/E0b2_q3-1.7b_viggo_w2g128_mu_s2/eval_best.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E0b2_q3-1.7b_viggo_w2g128_mu_s2/eval_best.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "8319a2f527e4927f22224e32965523af97f2faba6eae22c57ce68297ad598c58"
+  },
+  "e4/lab5090-0/E0b2_q3-1.7b_viggo_w2g128_mu_s2/summary.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E0b2_q3-1.7b_viggo_w2g128_mu_s2/summary.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "affe30f14b1b3e8dface050a450f16905674ff959bd54d83b0b334f96fcc3a75"
+  },
+  "e4/lab5090-0/E4_q3-1.7b_viggo_w2g128_lora_r1_lr2e-3_s0/eval_best.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E4_q3-1.7b_viggo_w2g128_lora_r1_lr2e-3_s0/eval_best.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "94ed1754bbbdc772c7960dc5e9aca0927e184d4284610c95df256492201aee31"
+  },
+  "e4/lab5090-0/E4_q3-1.7b_viggo_w2g128_lora_r1_lr2e-3_s0/summary.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E4_q3-1.7b_viggo_w2g128_lora_r1_lr2e-3_s0/summary.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "8bcbe1d85b32ab376d189d2e16e1f547ef1af0c00797d13e1e76ebf4646eddf5"
+  },
+  "e4/lab5090-0/E4_q3-1.7b_viggo_w2g128_lora_r1_lr2e-3_s1/eval_best.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E4_q3-1.7b_viggo_w2g128_lora_r1_lr2e-3_s1/eval_best.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "b6ce44efef209caaf0950e813ac56f3594a63f5eb42dc8d177c1ddf38c4d3465"
+  },
+  "e4/lab5090-0/E4_q3-1.7b_viggo_w2g128_lora_r1_lr2e-3_s1/summary.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E4_q3-1.7b_viggo_w2g128_lora_r1_lr2e-3_s1/summary.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "b2a46616b58e402c26958f219c10c67988b9de0c0c4b75ce7843c165e12ba104"
+  },
+  "e4/lab5090-0/E4_q3-1.7b_viggo_w2g128_lora_r1_lr2e-3_s2/eval_best.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E4_q3-1.7b_viggo_w2g128_lora_r1_lr2e-3_s2/eval_best.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "3d55bb7586a3336cde98840669a5762f20c42df6bd74af6619ada4dee4339c3f"
+  },
+  "e4/lab5090-0/E4_q3-1.7b_viggo_w2g128_lora_r1_lr2e-3_s2/summary.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E4_q3-1.7b_viggo_w2g128_lora_r1_lr2e-3_s2/summary.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "edb1674ae4ec58196151831fabad1feddbe78217c04013471023d190e58424f8"
+  },
+  "e4/lab5090-0/E4_q3-1.7b_viggo_w3_lora_r1_lr2e-3_s0/eval_best.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E4_q3-1.7b_viggo_w3_lora_r1_lr2e-3_s0/eval_best.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "a95baa58c54bbf7841532bcf06fad3c4d7f7c9f0c6512d50c4deae61e21e9a6d"
+  },
+  "e4/lab5090-0/E4_q3-1.7b_viggo_w3_lora_r1_lr2e-3_s0/summary.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E4_q3-1.7b_viggo_w3_lora_r1_lr2e-3_s0/summary.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "0b1b750c8ebc50d18e8dc143fb18eacb59befe5f7e2d129f9ea959abd14bdaae"
+  },
+  "e4/lab5090-0/E4_q3-1.7b_viggo_w3_lora_r1_lr2e-3_s1/eval_best.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E4_q3-1.7b_viggo_w3_lora_r1_lr2e-3_s1/eval_best.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "8269eb5d5498fa86737cb2c4437fdcf0667c502c20f02eca447499ab46b8c6fe"
+  },
+  "e4/lab5090-0/E4_q3-1.7b_viggo_w3_lora_r1_lr2e-3_s1/summary.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E4_q3-1.7b_viggo_w3_lora_r1_lr2e-3_s1/summary.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "49ca96c8740e1b18994db0fd2c8b16305bcc73b7676287e289ef24d132acdae2"
+  },
+  "e4/lab5090-0/E4_q3-1.7b_viggo_w3_lora_r1_lr2e-3_s2/eval_best.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E4_q3-1.7b_viggo_w3_lora_r1_lr2e-3_s2/eval_best.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "a2ea3c7491a24bdc7db100b1cce1b16cc0b0c53d21b8d8ef8fe2246194705440"
+  },
+  "e4/lab5090-0/E4_q3-1.7b_viggo_w3_lora_r1_lr2e-3_s2/summary.json": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs/lab5090-0/E4_q3-1.7b_viggo_w3_lora_r1_lr2e-3_s2/summary.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "81e5bc98a76e2f4f002b3d7e789e4674b6f4651012979a428830fd8bf3f814b8"
+  },
+  "e4_full": {
+    "commit": "dfaa33d4b400ace7cef1fef1da588d3b43980f3b",
+    "path": "lota_experiments/analysis/inputs/e4_full.csv",
+    "repository": "hejijun-ho/metadata-suffice",
+    "rows": 48,
+    "sha256": "3737d95000879f924b603007068f82d5bf132984a6f49337ef68c5c3fda29323",
+    "source": "implementation/results/runs/*/{E0,E0b,E0b2,E3,E3b,E4}_q3-1.7b_viggo_*",
+    "original_sha256": "8c05daee022578fd18673a4056bc583b6caad08c535cc4b786506e8155a4ed3d"
+  },
+  "export_pairs": {
+    "path": "lota_experiments/analysis/inputs/export_pairs.csv",
+    "repository": "local",
+    "rows": 128,
+    "sha256": "9c53ae5ab0136250654af99db7b06125a5711582e66d4adf902af58513455754",
+    "source": "ViGGO q25_int2_mu grouped and packed predictions",
+    "sources": {
+      "preds_grouped_mu.jsonl": "ec3aab2bdf715966c558e6d8b5706bea68be2b8f5232080b54265a4f84d20578",
+      "preds_packed_fractional.jsonl": "b50b230d39be83bdf2a1f99526e8f1a4154f0d8be8534c6db6133cd92d598767"
+    }
+  },
+  "failure": {
+    "path": "lota_experiments/analysis/inputs/failure.csv",
+    "repository": "local",
+    "rows": 3,
+    "sha256": "b23c48753e0c8876be2e8dd7665a297a160ea879ae0a7dc40e5afdd7e23dbf94",
+    "source": "ViGGO closeout predictions, validation ID 416. Only the selected output strings are archived."
+  },
+  "forward_windows": {
+    "path": "lota_experiments/analysis/inputs/forward_windows.csv",
+    "repository": "local",
+    "rows": 168,
+    "sha256": "aae1445ade29f71c0169afbabb564f889e1df80ff175bf1efe223b49e7acfe8c",
+    "source": "research/dynamic_grouping/results/paired.csv",
+    "source_sha256": "10266c66edd982e4f1ad5fae34dbbb40d35e9f034e974541cf103ab01dd00514"
+  },
+  "group_sizes": {
+    "path": "lota_experiments/analysis/inputs/group_sizes.csv",
+    "repository": "local",
+    "rows": 378,
+    "sha256": "7b501ef55c0b34792e360573ad3fc7f38cf75b934e6dc1e3cf6417f7caafceda",
+    "source": "research/dynamic_grouping/trends/sizes.csv",
+    "source_sha256": "79b4a9d3e4a05fbc42fa52de154e68d95f9536de2caa31e7411cee8ff43763e3"
+  },
+  "grouping_capture": {
+    "commit": "9292b9187d272e08b980ef360e1b95ba6a0bb73f",
+    "path": "lota_experiments/results/grouping/capture.csv",
+    "repository": "96buh/metadata-suffice",
+    "rows": 3,
+    "sha256": "31536744f6d6f75d55d5d2b45fda491040f9da9b962c8373e0244d90f59a3563"
+  },
+  "grouping_headroom": {
+    "commit": "dfaa33d4b400ace7cef1fef1da588d3b43980f3b",
+    "path": "lota_experiments/analysis/inputs/grouping_headroom.csv",
+    "repository": "hejijun-ho/metadata-suffice",
+    "rows": 12,
+    "sha256": "05807e572f3d6ffe773f585b557880fc1957a8834cf8b2be281cb4f634d1a8bd",
+    "source": "implementation/results/grouping/{w2,w3}.json",
+    "original_sha256": "bb7b871a64a365173a419c748deee3eaf06113dbf4895e0b7bc388d93fba702d"
+  },
+  "grouping_integration": {
+    "commit": "9292b9187d272e08b980ef360e1b95ba6a0bb73f",
+    "path": "lota_experiments/results/grouping/integration.csv",
+    "repository": "96buh/metadata-suffice",
+    "rows": 2,
+    "sha256": "edd84f7f5fdabe96fb6b3057342584da2577926a4efe4256efd664646d7d3457"
+  },
+  "grouping_matches": {
+    "commit": "9292b9187d272e08b980ef360e1b95ba6a0bb73f",
+    "path": "lota_experiments/results/grouping/matches.csv",
+    "repository": "96buh/metadata-suffice",
+    "rows": 630,
+    "sha256": "029ce24411c94d766a081eda7f2abdb28e840ee904ebc427918d9639ab3d3c8b"
+  },
+  "grouping_rank_options": {
+    "commit": "9292b9187d272e08b980ef360e1b95ba6a0bb73f",
+    "path": "lota_experiments/results/grouping/rank_options.csv",
+    "repository": "96buh/metadata-suffice",
+    "rows": 189,
+    "sha256": "15cc6ca6307ba96fb0bbad849b624e3c22b64000b5ae39364cd592666cc3b1a1"
+  },
+  "grouping_runs": {
+    "commit": "9292b9187d272e08b980ef360e1b95ba6a0bb73f",
+    "path": "lota_experiments/results/grouping/runs.csv",
+    "repository": "96buh/metadata-suffice",
+    "rows": 19,
+    "sha256": "a3c841c83cd2507aa9dc8f2b3a6ae11b236fe1b370709c84319aedb8da0cb5a1"
+  },
+  "hmass.md": {
+    "commit": "d2acb06ffe6195d9abd06b78ef70ffb0d2364f36",
+    "path": "implementation/results/grouping/hmass.md",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "44ad9f23ca1d54d74d0354d296dd2ef22021ea87fbcde8d966e5188010fccfe8",
+    "scope": "Section 3 (X7) after the heading prefix, trimmed"
+  },
+  "hmass_w2_heldout.json": {
+    "commit": "8591a6a70c7eebc6445b6a28ad3b3b2840ddd54b",
+    "path": "implementation/results/grouping/hmass_w2_heldout.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "934736d9831e4db927bcc132b657b5c1ea3dde1e778374b48abc5196e58243a7"
+  },
+  "initial_step": {
+    "path": "lota_experiments/analysis/inputs/initial_step.csv",
+    "repository": "local",
+    "rows": 4,
+    "sha256": "5a3e088af9f09127910203c22ddc801b1e4af27b1c0fa3c6d1be2d1b189cad14",
+    "source": "research/dynamic_grouping/pilot/diagnosis.csv",
+    "source_sha256": "2bb36d805e8a78d17f1846eb88fe6bbebecc09227fbc799ed1b0d664c75ef781"
+  },
+  "matrix_energy": {
+    "path": "lota_experiments/analysis/inputs/matrix_energy.csv",
+    "repository": "local",
+    "rows": 630,
+    "sha256": "fa8b9c77c55f84ace9fc269177e14fac05be8e88f043a82fe61557aad224207e",
+    "source": "research/dynamic_grouping/trends/gradient_metrics.csv",
+    "source_sha256": "4ed64e6334916eea86fe8b1d639164e1ecb9e7f589ee7e408624ae8bf2b60dca"
+  },
+  "paths_w2.json": {
+    "commit": "8591a6a70c7eebc6445b6a28ad3b3b2840ddd54b",
+    "path": "implementation/results/grouping/paths_w2.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "67735ab2eb0079a489af027c8552d593d453f5668793bd1058e44e21de887a4d"
+  },
+  "paths_w3.json": {
+    "commit": "8591a6a70c7eebc6445b6a28ad3b3b2840ddd54b",
+    "path": "implementation/results/grouping/paths_w3.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "e8366d1e692dcd686066009c062bf3a1394a2dedf91df5a39a45bcbe8dae3bcc"
+  },
+  "projection_windows": {
+    "path": "lota_experiments/analysis/inputs/projection_windows.csv",
+    "repository": "local",
+    "rows": 72,
+    "sha256": "c0f3a58fb0561005956c9b54e1f97d941ce450feceaba825b50ff948512a554a",
+    "source": "research/dynamic_grouping/results/summary.csv",
+    "source_sha256": "17f6453836c5299bc1eebcd101a33f20b3c9cb150f56367bead70818573a3a9d"
+  },
+  "r0_native": {
+    "commit": "dfaa33d4b400ace7cef1fef1da588d3b43980f3b",
+    "path": "lota_experiments/analysis/inputs/r0_native.csv",
+    "repository": "hejijun-ho/metadata-suffice",
+    "rows": 6,
+    "sha256": "b7ecc836345576a0d956ae5e9a714d0ff5f6dd5cd94ed8f01c92e5fa084a5c2d",
+    "source": "implementation/results/R0_report.md",
+    "original_sha256": "180cd112d2f19a610ef0e59e0b5cafb745f8d3b77538bab019e298b007818a0b"
+  },
+  "rank_paired": {
+    "path": "lota_experiments/analysis/inputs/rank_paired.csv",
+    "repository": "local",
+    "rows": 9,
+    "sha256": "81198b410c36847b7a130a374a9da4fbd1b2090028bca48b8fcf024103eefc5f",
+    "source": "research/dynamic_grouping/rank/paired.csv",
+    "source_sha256": "81198b410c36847b7a130a374a9da4fbd1b2090028bca48b8fcf024103eefc5f"
+  },
+  "rank_projection": {
+    "path": "lota_experiments/analysis/inputs/rank_projection.csv",
+    "repository": "local",
+    "rows": 15,
+    "sha256": "0826fce62dd64ae6432ab7023065b57d9a81d68c47b2391f8eb8bf16ec325660",
+    "source": "research/dynamic_grouping/rank/projection.csv",
+    "source_sha256": "f44265bf56b52e8bea31a03f8395350edf0f0ea8457e962d9c7706a53616574d"
+  },
+  "runs": {
+    "commit": "f295c17a988368fd21e6ec7a32d50c6818cd034f",
+    "path": "implementation/results/runs.csv",
+    "repository": "hejijun-ho/metadata-suffice",
+    "rows": 916,
+    "sha256": "3d4104ef43cd9ef7f15a1465f1f18f701d7a751321f1b8e406f028a71c37c638"
+  },
+  "tasks_boolq_flags": {
+    "path": "lota_experiments/analysis/inputs/tasks_boolq_flags.csv",
+    "repository": "local",
+    "rows": 512,
+    "sha256": "c70b61972e09849a0e827ce13586ff96a536cf8af21c4b6c2bc8b76c8d912409",
+    "source": "research/dynamic_grouping/tasks/boolq/flags.csv",
+    "source_sha256": "c70b61972e09849a0e827ce13586ff96a536cf8af21c4b6c2bc8b76c8d912409"
+  },
+  "tasks_gsm8k_flags": {
+    "path": "lota_experiments/analysis/inputs/tasks_gsm8k_flags.csv",
+    "repository": "local",
+    "rows": 512,
+    "sha256": "fe4580204a08d6935db33b4e8bda019abb60781972fb1c7d2abba580ddf86b7a",
+    "source": "research/dynamic_grouping/tasks/gsm8k/flags.csv",
+    "source_sha256": "fe4580204a08d6935db33b4e8bda019abb60781972fb1c7d2abba580ddf86b7a"
+  },
+  "transfer_by_split": {
+    "path": "lota_experiments/analysis/inputs/transfer_by_split.csv",
+    "repository": "local",
+    "rows": 57,
+    "sha256": "33f6bc324b90e62f34799c42bb1ca8de7bf53c6186a6e59076cacc7dcb2fc918",
+    "source": "research/dynamic_grouping/trends/transfer_by_split.csv",
+    "source_sha256": "1169e35f893b25dc583c894c7631eb75f1ca01b85919189f621f91e06f64fa25"
+  },
+  "transfer_windows": {
+    "path": "lota_experiments/analysis/inputs/transfer_windows.csv",
+    "repository": "local",
+    "rows": 48,
+    "sha256": "96124c31507707339652cd190223cd1bfa35ec93fde64d68455e431cd07fa49f",
+    "source": "research/dynamic_grouping/results/cross.csv",
+    "source_sha256": "bb769d0d9431a689a255fbadca18883e7f2a15756fac69b8e54b4b2ea4cb72c7"
+  },
+  "trends_transfer": {
+    "path": "lota_experiments/analysis/inputs/trends_transfer.csv",
+    "repository": "local",
+    "rows": 21,
+    "sha256": "1b539931a039f3d545a76004c6ecba8a3b3069dc992575485714d751d654dbe7",
+    "source": "research/dynamic_grouping/trends/transfer.csv",
+    "source_sha256": "ac66b910cf5e5e196ccf939c597ad6510803b2c076d9bd60f287d6e666187df3"
+  },
+  "w2.json": {
+    "commit": "8591a6a70c7eebc6445b6a28ad3b3b2840ddd54b",
+    "path": "implementation/results/grouping/w2.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "23037d4c32249ab562fc152ecca6a6b0da8b9a1ef5ba05e6330e4fcb36f00aea"
+  },
+  "w3.json": {
+    "commit": "8591a6a70c7eebc6445b6a28ad3b3b2840ddd54b",
+    "path": "implementation/results/grouping/w3.json",
+    "repository": "hejijun-ho/metadata-suffice",
+    "sha256": "8f171f2d06c5c0bc418e1a2399d025776968d5341c812b27dc09ec7e3444efdb"
+  }
+}

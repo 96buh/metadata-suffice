@@ -14,7 +14,7 @@
 PYTHONPATH=src uv run --no-project --python 3.10 --with numpy==2.1.3 --with pandas==2.3.3 python results/grouping/replay.py
 ```
 
-程式會核對分組形狀、重跑外層 rank 分配、用動態規劃檢查候選集合的最佳值，再從逐題對錯計算答對數及雙尾 exact McNemar 檢定。要重跑訓練還需要原始模型、資料與訓練程式，這裡沒有附完整的 LoTA-QAF 環境。
+程式會核對分組形狀、重跑外層 rank 分配、用動態規劃檢查候選集合的最佳值，再從逐題對錯計算答對數及雙尾 exact McNemar 檢定。要重新訓練，請參考[訓練與資料準備](../../docs/reproduce.md)。
 
 ### 固定 rank，每個任務各自搜尋
 

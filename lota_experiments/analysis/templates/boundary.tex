@@ -1,0 +1,13 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{tikz,helvet}
+\input{palette}
+\begin{document}
+\begin{tikzpicture}[x=1pt,y=1pt,font=\sffamily\fontsize{9.5}{10.5}\selectfont]
+  \input{boundary_cells}
+  \fill[bluecell] (-108,-136) rectangle (-98,-127);
+  \node[anchor=west] at (-95,-131.5) {Within the 2-point margin};
+  \filldraw[fill=orange!67,draw=black!85,line width=.55pt] (63,-136) rectangle (73,-127);
+  \node[anchor=west] at (76,-131.5) {Below the margin};
+  \node[anchor=west] at (255,-131.5) {n/a = untested};
+\end{tikzpicture}
+\end{document}

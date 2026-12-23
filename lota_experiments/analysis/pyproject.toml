@@ -1,0 +1,16 @@
+[project]
+name = "metadata-report"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["pandas>=2.2,<3", "jinja2", "tabulate", "matplotlib", "numpy"]
+
+[dependency-groups]
+dev = ["ruff","pytest","pyrefly","pandas-stubs<3"]
+
+[tool.ruff]
+line-length = 100
+[tool.ruff.lint]
+select = ["E","W","I","F","UP","B","SIM","ANN","RUF","PTH"]
+[tool.pyrefly]
+project-includes = ["tools/**/*.py"]
+search-path = ["tools"]

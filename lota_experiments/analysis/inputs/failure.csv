@@ -1,0 +1,4 @@
+arm,row_id,gold,prediction
+original,416,"recommend(name[Transport Tycoon], release_year[1994])","recommend(name[Transport Tycoon], release_year[1994])"
+kmeans,416,"recommend(name[Transport Tycoon], release_year[1994])","give_opinion(name[Transport Tycoon], release_year[1994], rating[excellent])"
+anneal,416,"recommend(name[Transport Tycoon], release_year[1994])","recommend(name[Transport Tycoon], release_year[1994])"

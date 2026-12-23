@@ -1,5 +1,7 @@
 # 只改 metadata，訓練後能直接部署嗎？
 
+[重現實驗和報告圖表](docs/reproduce.md) 包含從已保存的數據重建結果、重跑分組訓練與驗證輸出格式的指令。
+
 [後續實驗：分組、訓練與部署](results/grouping/EXPERIMENTS.md) 包含三個任務的設定、分組索引和結果核對方式。
 
 在 Qwen2.5-1.5B 的一個 2-bit checkpoint 上，原本能答對 98 題。把學到的 offset (μ) 投影到整數 zero-point 後，128 題全部答錯。讓自訂 Triton kernel 讀取 FP16 zero-point，則答對 97 題。
@@ -70,7 +72,7 @@ uv run python -m lota_experiments.deployment.replay --source "$SOURCE" --payload
 
 FP16 路徑以 `metadata.install(model, base, payload, layer_type)` 替換已載入的 GPTQ 層。傳入相符的 base 目錄、zeros.safetensors 路徑和實際量化層類別。模型必須對應同一份 base，且沒有 adapter 或 forward hook。整數路徑可比對 projected/merged 和 replayed 的模型張量。
 
-此套件提供 allocation、格式轉換和 kernel 測試。歷史訓練、模型及資料集沒有隨附。測試使用合成輸入，無法直接重跑整張準確率表。原始紀錄對照如下，括號為來源 JSON 的 SHA-256 前 12 碼。
+此套件提供 allocation、格式轉換和 kernel 測試。歷史訓練環境另見[重現說明](docs/reproduce.md)。模型和資料集需另行下載。原始紀錄對照如下，括號為來源 JSON 的 SHA-256 前 12 碼。
 
 | 結果 | 原始研究分支與檔案 |
 |---|---|

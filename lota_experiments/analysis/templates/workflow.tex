@@ -1,0 +1,42 @@
+\documentclass[border=1.5pt]{standalone}
+\usepackage{tikz,helvet}
+\usetikzlibrary{arrows.meta}
+\input{palette}
+\definecolor{deepblue}{HTML}{164D87}
+\tikzset{
+  every node/.style={inner sep=0pt,outer sep=0pt},
+  heading/.style={font=\sffamily\fontsize{10.2}{12}\selectfont},
+  flow/.style={-{Latex[length=4pt,width=4pt]},draw=black,line width=.7pt}
+}
+\newcommand{\assignment}[3]{
+  \foreach \id [count=\j from 0] in {#2}{
+    \ifnum\id=1
+      \def\shade{deepblue}\def\letter{white}
+    \else
+      \def\shade{coral!38}\def\letter{black}
+    \fi
+    \draw[fill=\shade,draw=black,line width=.45pt] (23*\j-46,#1-8.5) rectangle ++(23,17);
+    \node[text=\letter] at (23*\j-34.5,#1){#3{\id}};
+  }
+}
+\newcommand{\groupid}[1]{#1}
+\newcommand{\offset}[1]{$b_{#1}$}
+\newcommand{\example}[6]{
+  \begin{scope}[xshift=#1pt]
+    \node[heading] at (0,106) {#2};
+    \node at (0,89) {#3};
+    \assignment{73}{#4}{\groupid}
+    \draw[flow] (0,62.5) -- (0,43.5);
+    \assignment{33}{#5}{\offset}
+    \node at (0,15) {#6};
+  \end{scope}
+}
+\begin{document}
+\begin{tikzpicture}[x=1pt,y=1pt,font=\sffamily\fontsize{9.6}{11}\selectfont]
+  \node[anchor=west,align=left] at (0,73) {Quantization\\group $g(j)$};
+  \node[anchor=west,align=left] at (0,33) {Shared offset\\$b_{h(j)}$};
+  \example{135}{(a) Traditional grouping}{Adjacent pairs}{1,1,2,2}{1,1,2,2}{Reuse the groups}
+  \example{277}{(b) Regroup after GPTQ}{Gradients $[+1,-1,+1,-1]$}{1,1,2,2}{1,2,1,2}{Pair matching signs}
+  \example{423}{(c) Group before GPTQ (ours)}{Input 2 is most active}{2,1,2,2}{2,1,2,2}{Reuse the groups}
+\end{tikzpicture}
+\end{document}

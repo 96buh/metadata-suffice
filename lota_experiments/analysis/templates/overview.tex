@@ -1,0 +1,61 @@
+\documentclass[border=1.5pt]{standalone}
+\usepackage{tikz,helvet}
+\input{palette}
+\definecolor{deepblue}{HTML}{164D87}
+\definecolor{rust}{HTML}{AC471C}
+\tikzset{every node/.style={inner sep=0pt,outer sep=0pt},heading/.style={anchor=west,font=\sffamily\fontsize{10.6}{12}\selectfont}}
+\newcommand{\hit}[2]{\filldraw[fill=bluebar,draw=deepblue,thin] (#1,#2-3) rectangle ++(6,6);}
+\newcommand{\miss}[2]{\draw[rust,line width=.6pt] (#1,#2-3) rectangle ++(6,6);}
+\newcommand{\band}[4]{
+  \pgfmathsetmacro{\src}{6.25+12.5*(#1-1)+6*floor((#1-1)/4)}
+  \pgfmathsetmacro{\dst}{6.25+12.5*(#2-1)+6*(#2>2)+6*(#2>6)}
+  \path[fill=#3,draw=white,line width=.75pt]
+    (\src-6,69) .. controls (\src-6,51) and (\dst-6,51) .. (\dst-6,33)
+    -- (\dst+6,33) .. controls (\dst+6,51) and (\src+6,51) .. (\src+6,69) -- cycle;
+  \filldraw[fill=#3,draw=white,line width=.65pt] (\src-6,68) rectangle ++(12,3.6*#4);
+  \node at (\src,74+3.6*#4) {#4};
+  \filldraw[fill=#3,draw=white,line width=.65pt] (\dst-6,34) rectangle ++(12,-11);
+}
+\newcommand{\original}[2]{\draw[black,fill=white,line width=.95pt] (#1,#2) circle (3pt);}
+\newcommand{\sorted}[2]{\filldraw[fill=coral,draw=black,thin] (#1,#2+3.6) -- ++(3.6,-6.5) -- ++(-7.2,0) -- cycle;}
+\newcommand{\ours}[2]{\filldraw[draw=deepblue,fill=bluebar,thin] (#1-3,#2-3) rectangle ++(6,6);}
+\newcommand{\accuracyrow}[6]{
+  \pgfmathsetmacro{\equ}{10+22*(#4-#3)}
+  \pgfmathsetmacro{\var}{10+22*(#5-#3)}
+  \node[anchor=west] at (0,#1+12) {#2};
+  \node[anchor=east,text=deepblue] at (135,#1+12) {#6 points};
+  \draw[black,line width=.7pt] (10,#1) -- (\var,#1);
+  \original{10}{#1}\sorted{\equ}{#1}\ours{\var}{#1}
+  \node at (10,#1-10) {#3};
+  \node at (\equ,#1-10) {#4};
+  \node at (\var,#1-10) {#5};
+}
+\begin{document}
+\begin{tikzpicture}[x=1pt,y=1pt,font=\sffamily\fontsize{9.3}{11}\selectfont]
+  \node[heading] at (0,125) {(a) Offset tuning vs. LoRA};
+  \node[anchor=west] at (0,108) {Matched GPTQ settings};
+  \node[anchor=west] at (0,95) {Target = LoRA \textminus{} 2 points};
+  \input{overview_counts}
+  \hit{1}{9}\node[anchor=west] at (12,9) {Meets target};
+  \miss{75}{9}\node[anchor=west] at (86,9) {Below target};
+  \begin{scope}[xshift=167pt]
+    \node[heading] at (0,125) {(b) Balancing three groups};
+    \foreach \x in {0,56,112}{
+      \draw[thin] (\x,103) -- ++(50,0);
+      \node at (\x+25,110){64 columns};}
+    \foreach \i/\j in {1/7,3/8,5/9,7/10,9/11,12/12}{\band{\i}{\j}{coral!45}{2}}
+    \foreach \i/\j in {2/3,6/4,8/5,11/6}{\band{\i}{\j}{bluebar!48}{3}}
+    \foreach \i/\j in {4/1,10/2}{\band{\i}{\j}{deepblue}{6}}
+    \foreach \x/\n/\w in {0/32/25,31/64/50,87/96/75}{
+      \draw[thin] (\x,19) -- ++(\w,0);
+      \node at (\x+.5*\w,10){\n};}
+  \end{scope}
+  \begin{scope}[xshift=354pt]
+    \node[heading] at (0,125) {(c) Offset tuning at two bits (\%)};
+    \original{4}{108}\node[anchor=west] at (10,108){Original};
+    \sorted{54}{108}\node[anchor=west] at (60,108){Sorted};
+    \ours{100}{108}\node[anchor=west] at (106,108){Ours};
+    \input{overview_scores}
+  \end{scope}
+\end{tikzpicture}
+\end{document}
