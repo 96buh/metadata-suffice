@@ -12,6 +12,7 @@ build-backend = "uv_build"
 dev = ["pytest>=8", "ruff>=0.17", "pyrefly>=1.5"]
 
 [tool.ruff]
+extend-exclude = ["analysis", "vendor"]
 line-length = 100
 target-version = "py310"
 

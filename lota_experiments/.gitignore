@@ -2,7 +2,6 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
-uv.lock
 .env
 .env.*
 *.log
@@ -17,3 +16,5 @@ uv.lock
 /outputs/
 /dist/
 /build/
+
+/vendor/lota-qaf/
