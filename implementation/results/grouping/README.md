@@ -25,3 +25,4 @@ Findings
    It wins on 17/21 (2-bit) and 16/21 (3-bit) matrices. The gain is large on q/k/v and down_proj, zero on gate/up, and
    o_proj gets worse. The annealing objective (RTN) does not match what GPTQ leaves behind.
 4. Simple value-based or act-order groupings with equal sizes are worse than g64.
+- 2026-12-23: section 5 of hmass.md corrects the hmass claim (Qwen3-1.7B only); base-quality results in ../X13_X18_report.md

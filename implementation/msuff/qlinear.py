@@ -91,10 +91,12 @@ class _QLinearFn(torch.autograd.Function):
 class QLinear(nn.Module):
     def __init__(self, out_features, in_features, gs, bias=None, *, q=None, scale=None, zero=None,
                  dense=None, ref4=None, unit="ref4", train_mu=False, train_scale=False,
-                 lora_r=0, lora_alpha=0, lora_dropout=0.0, lora_fa=None, fa_seed=0, g_idx=None):
+                 lora_r=0, lora_alpha=0, lora_dropout=0.0, lora_fa=None, fa_seed=0, g_idx=None, mu_tie=1):
         """lora_fa: None | "pool" | "random" -- LoRA with a FROZEN down-projection A of rank G = in/gs, only B trains.
         "pool": A = group-pooling matrix (row g = 1/sqrt(gs) on the columns of group g), i.e. mu re-parameterised
-        (B A x = per-(row, group) offset times the group sum of x). "random": unit-norm Gaussian rows, same rank."""
+        (B A x = per-(row, group) offset times the group sum of x). "random": unit-norm Gaussian rows, same rank.
+        mu_tie k > 1: mu has one trainable value per (row, k consecutive groups), shared by those groups (X15: separates
+        "finer quantization" from "more trainable mu"; the deployed zero-points still differ per group, so it is native)."""
         super().__init__()
         self.out_features, self.in_features, self.gs = out_features, in_features, gs
         self.register_buffer("g_idx", None if g_idx is None else g_idx.long().contiguous())
@@ -116,7 +118,10 @@ class QLinear(nn.Module):
             raise ValueError(unit)
         self.register_buffer("unit", u.clamp_min(1e-8).contiguous())
         self.bias = None if bias is None else nn.Parameter(bias.detach().to(torch.bfloat16), requires_grad=False)
-        self.mu = nn.Parameter(torch.zeros(out_features, G)) if train_mu else None
+        self.mu_tie = int(mu_tie)
+        self.register_buffer("mu_map", torch.arange(G) // self.mu_tie if self.mu_tie > 1 else None)
+        Gm = -(-G // self.mu_tie)
+        self.mu = nn.Parameter(torch.zeros(out_features, Gm)) if train_mu else None
         self.gamma = nn.Parameter(torch.zeros(out_features, G)) if train_scale else None
         self.lora_fa = lora_fa
         if lora_fa is not None:
@@ -157,8 +162,14 @@ class QLinear(nn.Module):
             return self.scale[:, self.g_idx] * (self.q.float() - self.zero[:, self.g_idx])
         return _expand(self.scale, self.gs) * (self.q.float() - _expand(self.zero, self.gs))
 
+    def mu_eff(self):
+        """[out, G] per-group mu (tied values repeated)."""
+        if self.mu is None or self.mu_map is None:
+            return self.mu
+        return self.mu[:, self.mu_map]
+
     def merged_weight(self, dtype=torch.bfloat16):
-        mu_u = self.mu.detach() * self.unit if self.mu is not None else None
+        mu_u = self.mu_eff().detach() * self.unit if self.mu is not None else None
         gamma = self.gamma.detach() if self.gamma is not None else None
         return build_weight(self.base_weight(), gamma, mu_u, self.gs, dtype, self.g_idx)
 
@@ -166,7 +177,7 @@ class QLinear(nn.Module):
         """(scale', zero') of the deployed native layer: W = s' * (q - z')  (fp16 scale / fp16 zero-point)."""
         assert not self.dense
         s = self.scale * (1.0 + (self.gamma.detach() if self.gamma is not None else 0.0))
-        z = self.zero - (self.mu.detach() * self.unit / s if self.mu is not None else 0.0)
+        z = self.zero - (self.mu_eff().detach() * self.unit / s if self.mu is not None else 0.0)
         return s, z
 
     def train(self, mode=True):
@@ -175,7 +186,7 @@ class QLinear(nn.Module):
 
     def forward(self, x):
         if self.training and (self.mu is not None or self.gamma is not None):
-            y = _QLinearFn.apply(x, self, self.gamma, self.mu)
+            y = _QLinearFn.apply(x, self, self.gamma, self.mu_eff())
         elif self.dense and self.mu is None and self.gamma is None and x.dtype == self.w0.dtype:
             y = F.linear(x, self.w0, self.bias)              # dense frozen weight: no second copy
         else:  # frozen weight (eval, or LoRA-only training): materialise once

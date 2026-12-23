@@ -24,7 +24,7 @@ def load_hf(model_key, device="cpu"):
 
 
 def build(model_key, bits, gs=64, *, method="none", unit="ref4", lora_r=64, lora_alpha=128, lora_dropout=0.05,
-          device="cuda", qdir=None, fa_seed=0):
+          device="cuda", qdir=None, fa_seed=0, mu_tie=1, mu_init="off"):
     """method: none | mu | peqa | mu_peqa | lora | fa_pool | fa_rand.  bits: 2/3/4/8 (GPTQ checkpoint) or 16 (dense bf16).
     fa_pool / fa_rand: LoRA with a frozen rank-G down-projection (group pooling / random), only B trains (msuff/qlinear.py).
     qdir: explicit checkpoint dir (E3m mixed precision; per-linear bits / group size come from its meta)."""
@@ -48,7 +48,7 @@ def build(model_key, bits, gs=64, *, method="none", unit="ref4", lora_r=64, lora
                 name = f"model.layers.{li}.{pn}.{cn}"
                 kw = dict(bias=lin.bias, unit=unit, train_mu=train_mu, train_scale=train_scale,
                           lora_r=r, lora_alpha=lora_alpha, lora_dropout=lora_dropout,
-                          lora_fa=fa, fa_seed=fa_seed * 100_003 + n)
+                          lora_fa=fa, fa_seed=fa_seed * 100_003 + n, mu_tie=mu_tie)
                 if qs is None:
                     m = QLinear(lin.out_features, lin.in_features, gs, dense=lin.weight.data, **kw)
                 else:
@@ -56,6 +56,8 @@ def build(model_key, bits, gs=64, *, method="none", unit="ref4", lora_r=64, lora
                     m = QLinear(lin.out_features, lin.in_features, d["gs"], q=d["q"], scale=d["scale"],
                                 zero=d["zero"], ref4=d["ref4"], g_idx=d.get("g_idx"), **kw)
                     m.bits, m.upgraded = d["bits"], (d["bits"], d["gs"]) != (bits, gs)
+                    if "off" in d and m.mu is not None and mu_init == "off" and mu_tie == 1:   # X16: mu-aware GPTQ init
+                        m.mu.data.copy_(d["off"].float() / m.unit)
                 m.name = name
                 m.maxq = (1 << m.bits) - 1 if qs is not None else None
                 setattr(sub, cn, m)

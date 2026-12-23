@@ -160,16 +160,60 @@ def c4_calibration(tok, n=128, seqlen=2048, seed=0):
     return torch.stack(out)
 
 
+def task_calibration(tok, task, n=128, seqlen=2048, seed=0):
+    """X17 task-calibrated GPTQ: n windows of seqlen tokens cut from the task's TRAIN split (prompt + answer, chat
+    template, as the model sees them in fine-tuning), examples shuffled (seed) and concatenated; cycles if short."""
+    from msuff import data as D
+    rows = D.load_split(task, "train")
+    rng = random.Random(seed)
+    stream = []
+    while len(stream) < n * seqlen:
+        order = list(range(len(rows)))
+        rng.shuffle(order)
+        for i in order:
+            stream += D.encode_example(tok, task, rows[i])["input_ids"]
+            if len(stream) >= n * seqlen:
+                break
+    return torch.tensor(stream[:n * seqlen]).view(n, seqlen)
+
+
+def calibration(tok, spec, n=128, seqlen=2048, seed=0):
+    """spec: c4 | <task> | mix:<task> (half C4, half task windows)."""
+    if spec == "c4":
+        return c4_calibration(tok, n, seqlen, seed)
+    if spec.startswith("mix:"):
+        return torch.cat([c4_calibration(tok, n // 2, seqlen, seed),
+                          task_calibration(tok, spec[4:], n - n // 2, seqlen, seed)])
+    return task_calibration(tok, spec, n, seqlen, seed)
+
+
 def _first(o):
     return o[0] if isinstance(o, tuple) else o
 
 
 @torch.no_grad()
-def quantize_model(model, calib, bits, gs, dev="cuda", override=None, grouping=None):
+def fit_offsets(W, Wq, H, g_idx, damp=0.01):
+    """X16 offset fit: the per-(row, group) constant C that mu can add, chosen to minimise (E - C A) H (E - C A)^T
+    with E = W - Wq and A the group one-hot [G, in] (full H, damped as in GPTQ).  Returns C [out, G], err before, after."""
+    G = int(g_idx.max()) + 1
+    Hd = H + damp * torch.mean(torch.diag(H)) * torch.eye(H.shape[0], device=H.device)
+    A = torch.zeros(G, H.shape[0], device=H.device)
+    A[g_idx, torch.arange(H.shape[0], device=H.device)] = 1.0
+    E = (W - Wq).float()
+    AH = A @ Hd                                              # [G, in]
+    C = torch.linalg.solve((AH @ A.t()).double(), (AH @ E.t()).double()).t().float()   # [out, G]
+    E2 = E - C[:, g_idx]
+    return C, float((E @ H * E).sum()), float((E2 @ H * E2).sum())
+
+
+@torch.no_grad()
+def quantize_model(model, calib, bits, gs, dev="cuda", override=None, grouping=None, fit_offset=False):
     """Sequential GPTQ over model.model.layers. Returns {name: dict(q, scale, zero, ref4)} on CPU.
 
     override: {name: (bits, gs)} for linears quantized differently (E3m mixed precision); the later layers
-    are calibrated on the outputs of the already mixed-quantized earlier layers, as in a normal GPTQ run."""
+    are calibrated on the outputs of the already mixed-quantized earlier layers, as in a normal GPTQ run.
+    fit_offset (X16, mu-aware): after each linear, fit the mu-reachable per-group offset with the full H, store it
+    as "off" (the init of mu) and use Wq + offset as that linear's weight, so later layers are calibrated on it."""
     override = override or {}
     layers = model.model.layers
     model.model.embed_tokens.to(dev)
@@ -200,6 +244,7 @@ def quantize_model(model, calib, bits, gs, dev="cuda", override=None, grouping=N
     kw = {k: v for k, v in cache["kw"].items() if k not in ("past_key_value", "past_key_values", "use_cache")}
     inps = cache["inps"]
     result = {}
+    offlog = []
     t0 = time.time()
     for li, layer in enumerate(layers):
         layer.to(dev)
@@ -231,17 +276,28 @@ def quantize_model(model, calib, bits, gs, dev="cuda", override=None, grouping=N
                 q, s, z = gptq_layer(W, H[n], b, g)
                 result[n] = dict(q=pack(q, b).cpu(), scale=s.cpu(), zero=z.cpu(), ref4=ref4_unit(W, g).cpu())
                 m.weight.data = (s.repeat_interleave(g, 1) * (q.float() - z.repeat_interleave(g, 1))).to(m.weight.dtype)
+                gi_fit = torch.arange(W.shape[1], device=W.device) // g
             else:
                 gi = gi.to(W.device)
                 q, s, z = gptq_layer_gidx(W, H[n], b, gi)
                 result[n] = dict(q=pack(q, b).cpu(), scale=s.cpu(), zero=z.cpu(), ref4=ref4_gidx(W, gi).cpu(),
                                  g_idx=gi.to(torch.int32).cpu())
                 m.weight.data = (s[:, gi] * (q.float() - z[:, gi])).to(m.weight.dtype)
+                gi_fit = gi
+            if fit_offset:
+                C, e0, e1 = fit_offsets(W, m.weight.data.float(), H[n], gi_fit)
+                result[n]["off"] = C.cpu()
+                m.weight.data = (m.weight.data.float() + C[:, gi_fit]).to(m.weight.dtype)
+                offlog.append((n, e0, e1))
         del H
         inps = [_first(layer(x, **kw)) for x in inps]
         layer.cpu()
         torch.cuda.empty_cache()
-        print(f"[gptq] layer {li + 1}/{len(layers)} done ({time.time() - t0:.0f}s)", flush=True)
+        msg = ""
+        if offlog:
+            r = [e1 / max(e0, 1e-20) for _, e0, e1 in offlog[-len(mods):]]
+            msg = f", offset fit err ratio mean {sum(r) / len(r):.3f} (min {min(r):.3f})"
+        print(f"[gptq] layer {li + 1}/{len(layers)} done ({time.time() - t0:.0f}s){msg}", flush=True)
     return result
 
 

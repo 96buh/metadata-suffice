@@ -38,6 +38,11 @@ ap.add_argument("--bs", type=int, default=8)
 ap.add_argument("--micro_bs", type=int, default=0, help=">0: split each batch into micro-batches (same loss, less memory)")
 ap.add_argument("--epochs", type=float, default=1.0)
 ap.add_argument("--max_steps", type=int, default=-1)
+ap.add_argument("--mu_init", default="off", choices=["off", "zero"], help="off: start mu at the checkpoint's fitted "
+                "offset when it has one (quantize.py --fit_offset); zero: always 0")
+ap.add_argument("--mu_tie", type=int, default=1, help=">1: share one mu per k consecutive groups (X15 control)")
+ap.add_argument("--stop_at", type=int, default=-1, help=">0: stop after this step but keep the full run's lr schedule "
+                "(short-train proxy: the val CE there ranks full runs; use with --eval none)")
 ap.add_argument("--val_every", type=int, default=50)
 ap.add_argument("--val_n", type=int, default=256)
 ap.add_argument("--eval_n", type=int, default=-1, help=">0: subsample the test set (smoke tests only)")
@@ -162,7 +167,7 @@ def main():
     elif A.qtag:
         qdir = common.quant_dir(A.model, A.bits, A.gs) + "_" + A.qtag
     model = M.build(A.model, A.bits, A.gs, method=A.method, unit=A.unit, lora_r=A.lora_r, lora_alpha=A.lora_alpha,
-                    qdir=qdir, fa_seed=A.seed)
+                    qdir=qdir, fa_seed=A.seed, mu_tie=A.mu_tie, mu_init=A.mu_init)
     if A.init_patch:
         from safetensors.torch import load_file
         if A.init_patch.startswith("from:"):   # the patch of the run picked like --lr from:
@@ -323,13 +328,18 @@ def main():
             if v < best["val_ce"]:
                 best = dict(val_ce=v, step=step, state=M.trainable_state(model))
             log(f"[val] step {step} val_ce={v:.4f} (best {best['val_ce']:.4f} @ {best['step']})")
+        if 0 < A.stop_at <= step:
+            if step % A.val_every:
+                v = E.val_ce(model, vbatches)
+                append_jsonl(dict(step=step, val_ce=v), METRICS)
+            break
     train_time = time.time() - t0
     last_val = v
     model.gradient_checkpointing_disable()
     del opt
     torch.cuda.empty_cache()
 
-    summary = dict(steps=total, train_time_s=train_time, n_trainable=n_par, lr=lr, best_step=best["step"],
+    summary = dict(steps=total, stop_at=A.stop_at, train_time_s=train_time, n_trainable=n_par, lr=lr, best_step=best["step"],
                    best_val_ce=best["val_ce"], last_val_ce=last_val, val_ce_0=v0,
                    peak_mem_gb=torch.cuda.max_memory_allocated() / 2 ** 30,
                    **M.patch_stats(model, A.method, n_flips, MP.upgrade_bytes(model)))
