@@ -9,7 +9,8 @@ Start from g64 and anneal the diag(H)-weighted RTN error. Log every proposed and
 21 matrices.
 
 - **Columns join groups of similar importance h = diag(H).** dh is the change in each column's distance to its group's
-  median log h; it turns negative in 20/21 matrices at 2-bit and 21/21 at 3-bit.
+  median log h; it turns negative in 19/21 matrices at 2-bit and 21/21 at 3-bit (2-bit exceptions: layer 2 o_proj
+  +0.004, layer 2 down_proj +8e-6; an earlier version of this note said 20/21).
 - **Important columns end in small groups.** corr(group size, group log h) is −0.78 … −0.94 (2-bit), except
   layer 2 down_proj.
 - **Moved columns often set their old group's range.** ext_src about doubles, 0.04 → 0.08.
